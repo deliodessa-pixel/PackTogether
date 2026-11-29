@@ -58,6 +58,8 @@ export const tripMembers = apiSchema.table('trip_members', {
   trip_id: text('trip_id').notNull(),
   user_id: text('user_id').notNull(),
   display_name: text('display_name').notNull(),
+  // Which family member (traveler) this account is, so "My responsibilities" knows who "me" is.
+  traveler_id: text('traveler_id'),
   last_seen: timestamp('last_seen', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ memberIdx: uniqueIndex('trip_members_trip_user_idx').on(t.trip_id, t.user_id) }));
 
@@ -73,6 +75,8 @@ export const items = apiSchema.table('items', {
   id: text('id').primaryKey(),
   trip_id: text('trip_id').notNull(),
   traveler_id: text('traveler_id').notNull(),
+  // Who packs it (a traveler on the same trip), apart from who it is for. Null = nobody yet.
+  responsible_id: text('responsible_id'),
   category: text('category').notNull(),
   name: text('name').notNull(),
   qty: integer('qty').notNull().default(1),

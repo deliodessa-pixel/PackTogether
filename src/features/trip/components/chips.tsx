@@ -10,22 +10,26 @@ type ChipProps = {
   selected?: boolean;
   onPress: () => void;
   icon?: { sf: string; ion: string };
+  /** dusty: the blue "who's handling it" filters, kept apart from the sage person chips. */
+  tone?: 'sage' | 'dusty';
 };
 
 /** Person and filter chips: forest when chosen (with a check), outlined cream otherwise. */
-export function Chip({ label, selected, onPress, icon }: ChipProps) {
-  const color = selected ? Palette.white : Palette.ink;
+export function Chip({ label, selected, onPress, icon, tone = 'sage' }: ChipProps) {
+  const dusty = tone === 'dusty';
+  const color = selected ? Palette.white : dusty ? Palette.dustyInk : Palette.ink;
   return (
     <Pressable
       onPress={onPress}
       accessibilityState={{ selected }}
+      style={dusty && selected ? { backgroundColor: Palette.dustyInk, borderColor: Palette.dustyInk } : undefined}
       className={cn(
         'flex-row items-center gap-1.5 rounded-full border px-3.5 py-2',
-        selected ? 'bg-accent border-accent' : 'bg-surface border-border',
+        selected ? 'bg-accent border-accent' : dusty ? 'bg-dusty border-dusty' : 'bg-surface border-border',
       )}>
       {selected && icon ? <Icon sf="checkmark" ion="checkmark" size={12} color={color} /> : null}
       {icon ? <Icon sf={icon.sf} ion={icon.ion} size={15} color={color} /> : null}
-      <Text className={cn('text-sm font-medium', selected ? 'text-accent-foreground' : 'text-foreground')}>{label}</Text>
+      <Text className={cn('text-sm font-medium', selected ? 'text-accent-foreground' : dusty ? 'text-dusty-ink' : 'text-foreground')}>{label}</Text>
     </Pressable>
   );
 }

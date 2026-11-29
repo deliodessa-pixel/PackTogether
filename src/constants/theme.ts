@@ -43,6 +43,10 @@ export const Palette = {
   white: '#FFFDF8',
   online: '#7FA36B',
   alert: '#D2553A',
+  /** Dusty blue marks who is handling an item. */
+  dusty: '#7FA9C8',
+  dustySoft: '#E3EDF4',
+  dustyInk: '#3F6683',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

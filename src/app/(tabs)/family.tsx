@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, ScrollView, Share, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -35,6 +36,12 @@ export default function FamilyScreen() {
   if (!data) return <View className="flex-1 bg-background" />;
   const { trip, me, members, travelers, activity } = data;
   const feed = showAll ? activity : activity.slice(0, 5);
+  const meTraveler = travelers.find((t) => t.id === data.meTravelerId);
+  // Still to do = not packed yet. Buying never counts as done.
+  const open = data.items.filter((i) => !i.packed);
+  const handling = travelers.map((t) => ({ t, left: open.filter((i) => i.responsible_id === t.id) }));
+  const unassigned = open.filter((i) => !i.responsible_id);
+  const showHandler = (id: string) => router.navigate({ pathname: '/packing', params: { handler: id, t: String(Date.now()) } });
 
   const invite = () =>
     Share.share({ message: `Pack with us for ${trip.name}! Install PackTogether, create an account and join with code ${trip.invite_code}.` });
@@ -101,6 +108,11 @@ export default function FamilyScreen() {
               </View>
             ))}
           </View>
+          <Pressable onPress={() => router.push({ pathname: '/assign', params: { mode: 'me' } })} className="flex-row items-center gap-2 rounded-xl bg-dusty px-4 py-2.5">
+            <Icon sf="person.crop.circle" ion="person-circle-outline" size={18} color={Palette.dustyInk} />
+            <Text className="flex-1 text-[14px] text-dusty-ink">{meTraveler ? `You are ${meTraveler.name} on this trip` : 'Which family member are you?'}</Text>
+            <Text className="text-[14px] font-semibold text-dusty-ink">{meTraveler ? 'Change' : 'Choose'}</Text>
+          </Pressable>
           <View className="flex-row items-center gap-3 rounded-xl border border-dashed border-border bg-field px-4 py-3">
             <View className="flex-1">
               <Text className="text-xs text-muted">Trip code</Text>
@@ -109,6 +121,39 @@ export default function FamilyScreen() {
             <PaperButton label="Invite" icon={{ sf: 'square.and.arrow.up', ion: 'share-outline' }} onPress={invite} className="px-5 py-2.5" />
           </View>
         </Panel>
+
+        <View className="gap-2">
+          <Text className="font-serif text-[20px] text-foreground">Who’s handling what</Text>
+          <Text className="-mt-1 text-[13px] text-muted">What each person still has to pack. Bought items stay here until they’re in a bag.</Text>
+          <Panel className="py-1">
+            {handling.map(({ t, left }, n) => (
+              <Pressable key={t.id} onPress={() => showHandler(t.id)} accessibilityRole="button" accessibilityLabel={`${t.name}, ${left.length} still to pack`} className={n ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
+                <View className="size-8 items-center justify-center rounded-full" style={{ backgroundColor: Palette.dusty }}>
+                  <Text className="font-serif text-[14px]" style={{ color: Palette.white }}>{t.name.trim().charAt(0).toUpperCase()}</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[15px] text-foreground">{t.name}{t.id === data.meTravelerId ? ' (You)' : ''}</Text>
+                  <Text className="text-xs text-muted" numberOfLines={1}>
+                    {left.length ? left.slice(0, 3).map((i) => i.name).join(', ') + (left.length > 3 ? '…' : '') : 'Nothing left to pack'}
+                  </Text>
+                </View>
+                <Text className="text-[14px] font-semibold" style={{ color: left.length ? Palette.dustyInk : Palette.muted, fontVariant: ['tabular-nums'] }}>{left.length}</Text>
+                <Icon sf="chevron.right" ion="chevron-forward" size={12} color={Palette.muted} />
+              </Pressable>
+            ))}
+            <Pressable onPress={() => showHandler('unassigned')} accessibilityRole="button" className="flex-row items-center gap-3 border-t border-separator py-3">
+              <View className="size-8 items-center justify-center rounded-full border border-dashed" style={{ borderColor: Palette.dusty }}>
+                <Icon sf="person.badge.plus" ion="person-add-outline" size={14} color={Palette.dustyInk} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[15px] text-foreground">No one yet</Text>
+                <Text className="text-xs text-muted">Tap the circle on any item to hand it to someone</Text>
+              </View>
+              <Text className="text-[14px] font-semibold text-muted" style={{ fontVariant: ['tabular-nums'] }}>{unassigned.length}</Text>
+              <Icon sf="chevron.right" ion="chevron-forward" size={12} color={Palette.muted} />
+            </Pressable>
+          </Panel>
+        </View>
 
         <View className="gap-2">
           <Text className="font-serif text-[20px] text-foreground">Who’s packing</Text>

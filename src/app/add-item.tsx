@@ -18,13 +18,14 @@ const SHOPPING = ['none', 'need', 'bought'] as const satisfies readonly Shopping
 export default function AddItemSheet() {
   const data = useTrip();
   const addItem = useTripStore((s) => s.addItem);
-  const params = useLocalSearchParams<{ travelerId?: string; category?: string; shopping?: string }>();
+  const params = useLocalSearchParams<{ travelerId?: string; category?: string; shopping?: string; responsibleId?: string }>();
   const travelers = data?.travelers ?? [];
 
   const [travelerId, setTravelerId] = useState(params.travelerId || travelers[0]?.id || '');
   const [category, setCategory] = useState<Category>((CATEGORIES.find((c) => c.key === params.category)?.key ?? 'clothes') as Category);
   const [shopping, setShopping] = useState<ShoppingState>(params.shopping === 'need' ? 'need' : 'none');
   const [packed, setPacked] = useState(false);
+  const [responsibleId, setResponsibleId] = useState<string | null>(params.responsibleId || null);
   const [notes, setNotes] = useState('');
   const [name, setName] = useState('');
   const [qty, setQty] = useState('1');
@@ -35,7 +36,7 @@ export default function AddItemSheet() {
     setBusy(true);
     setError(null);
     try {
-      await addItem({ travelerId, category, name: name.trim(), qty: Math.max(1, parseInt(qty, 10) || 1), packed, shopping, notes: notes.trim() });
+      await addItem({ travelerId, category, name: name.trim(), qty: Math.max(1, parseInt(qty, 10) || 1), packed, shopping, notes: notes.trim(), responsibleId });
       router.back();
     } catch {
       setError('Couldn’t add it. Check your connection and try again.');
@@ -54,6 +55,16 @@ export default function AddItemSheet() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
             {travelers.map((t) => (
               <Chip key={t.id} label={t.name} icon={travelerIcon(t.kind)} selected={travelerId === t.id} onPress={() => setTravelerId(t.id)} />
+            ))}
+          </ScrollView>
+        </View>
+
+        <View className="gap-2">
+          <Text className="text-[13px] font-medium text-muted">Who handles it (optional)</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            <Chip label="No one yet" tone="dusty" selected={!responsibleId} onPress={() => setResponsibleId(null)} />
+            {travelers.map((t) => (
+              <Chip key={t.id} label={t.id === data?.meTravelerId ? `${t.name} (me)` : t.name} tone="dusty" selected={responsibleId === t.id} onPress={() => setResponsibleId(t.id)} />
             ))}
           </ScrollView>
         </View>

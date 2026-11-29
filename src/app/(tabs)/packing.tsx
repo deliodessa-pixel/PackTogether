@@ -45,8 +45,10 @@ function Celebration({ show, label }: { show: number; label: string }) {
 
 export default function PackingScreen() {
   const data = useTrip();
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; handler?: string; t?: string }>();
   const [person, setPerson] = useState<string>('all');
+  // Who is handling it: everything, mine, no one yet, or one person (from Family's overview).
+  const [scope, setScope] = useState<string>('all');
   const [category, setCategory] = useState<Category>('clothes');
   const [expanded, setExpanded] = useState(false);
   const [party, setParty] = useState(0);
@@ -54,16 +56,29 @@ export default function PackingScreen() {
   useEffect(() => {
     if (params.category && CATEGORIES.some((c) => c.key === params.category)) setCategory(params.category as Category);
   }, [params.category]);
+  useEffect(() => {
+    if (!params.handler) return;
+    setScope(params.handler);
+    setPerson('all');
+    setExpanded(false);
+  }, [params.handler, params.t]);
 
   const travelers = data?.travelers ?? [];
   const items = data?.items ?? [];
-  const scoped = items.filter((i) => person === 'all' || i.traveler_id === person);
+  const me = data?.meTravelerId ?? null;
+  const handledBy = (i: (typeof items)[number]) => {
+    if (scope === 'all') return true;
+    if (scope === 'unassigned') return !i.responsible_id;
+    if (scope === 'mine') return !!me && i.responsible_id === me;
+    return i.responsible_id === scope;
+  };
+  const scoped = items.filter((i) => (person === 'all' || i.traveler_id === person) && handledBy(i));
   const list = scoped.filter((i) => i.category === category);
   const listStats = packStats(list);
   const all = packStats(items);
 
   // Celebrate only on the transition to 100% for the same person + category, never on mount or filter change.
-  const key = `${person}:${category}`;
+  const key = `${person}:${scope}:${category}`;
   const prev = useRef<{ key: string; pct: number } | null>(null);
   useEffect(() => {
     const was = prev.current;
@@ -79,6 +94,9 @@ export default function PackingScreen() {
   const starred = documents.find((d) => d.starred) ?? documents.find((d) => d.kind === 'hotel');
   const shown = expanded ? list : list.slice(0, 5);
   const personLabel = person === 'all' ? 'Everyone' : travelerName(travelers, person);
+  const pickedHandler = scope !== 'all' && scope !== 'mine' && scope !== 'unassigned' ? travelerName(travelers, scope) : '';
+  const scopeLabel = scope === 'mine' ? ' · mine' : scope === 'unassigned' ? ' · unassigned' : pickedHandler ? ` · ${pickedHandler}` : '';
+  const pickScope = (s: string) => { setScope(s); setExpanded(false); };
   const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? '';
 
   return (
@@ -121,6 +139,19 @@ export default function PackingScreen() {
             ))}
           </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
+            <Chip label="All items" tone="dusty" selected={scope === 'all'} onPress={() => pickScope('all')} />
+            <Chip label="My responsibilities" tone="dusty" icon={{ sf: 'person.crop.circle', ion: 'person-circle-outline' }} selected={scope === 'mine'} onPress={() => pickScope('mine')} />
+            <Chip label="Unassigned" tone="dusty" icon={{ sf: 'person.badge.plus', ion: 'person-add-outline' }} selected={scope === 'unassigned'} onPress={() => pickScope('unassigned')} />
+            {pickedHandler ? <Chip label={`${pickedHandler} handles`} tone="dusty" selected onPress={() => pickScope('all')} /> : null}
+          </ScrollView>
+          {scope === 'mine' && !me ? (
+            <Pressable onPress={() => router.push({ pathname: '/assign', params: { mode: 'me' } })} className="flex-row items-center gap-3 rounded-2xl bg-dusty px-4 py-3">
+              <Icon sf="person.crop.circle.badge.questionmark" ion="help-circle-outline" size={20} color={Palette.dustyInk} />
+              <Text className="flex-1 text-[14px] text-dusty-ink">Tell the trip which family member you are to see your responsibilities.</Text>
+              <Text className="text-[14px] font-semibold text-dusty-ink">Choose</Text>
+            </Pressable>
+          ) : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
             {CATEGORIES.map((c) => (
               <CategoryTile
                 key={c.key}
@@ -137,7 +168,7 @@ export default function PackingScreen() {
         <View className="gap-3">
           <View className="flex-row items-baseline justify-between">
             <Text className="flex-1 font-serif text-[19px] text-foreground" numberOfLines={1}>
-              {personLabel} – {catLabel}
+              {personLabel} – {catLabel}{scopeLabel}
             </Text>
             <Text className="text-[14px] text-muted" style={{ fontVariant: ['tabular-nums'] }}>
               {listStats.packed} / {listStats.total} packed
@@ -147,11 +178,11 @@ export default function PackingScreen() {
             <Celebration show={party} label={`All packed! ${catLabel} done`} />
             <Panel className="py-1">
               {shown.length === 0 ? (
-                <Text className="py-6 text-center text-[14px] text-muted">Nothing here yet. Add the first item.</Text>
+                <Text className="py-6 text-center text-[14px] text-muted">{scope === 'all' ? 'Nothing here yet. Add the first item.' : scope === 'unassigned' ? 'Everything here has someone handling it.' : 'Nothing to handle in this category.'}</Text>
               ) : (
                 shown.map((i, n) => (
                   <Animated.View key={i.id} layout={reflow} entering={fadeIn} className={n ? 'border-t border-separator' : ''}>
-                    <PackRow item={i} showOwner={person === 'all' ? travelerName(travelers, i.traveler_id) : undefined} />
+                    <PackRow item={i} travelers={travelers} showOwner={person === 'all' ? travelerName(travelers, i.traveler_id) : undefined} />
                   </Animated.View>
                 ))
               )}
@@ -167,9 +198,9 @@ export default function PackingScreen() {
             tone="sage"
             label="Add item"
             icon={{ sf: 'plus', ion: 'add' }}
-            onPress={() => router.push({ pathname: '/add-item', params: { travelerId: person === 'all' ? '' : person, category } })}
+            onPress={() => router.push({ pathname: '/add-item', params: { travelerId: person === 'all' ? '' : person, category, responsibleId: scope === 'mine' ? (me ?? '') : pickedHandler ? scope : '' } })}
           />
-          <Text className="text-center text-xs text-muted">Tap to pack · hold to remove</Text>
+          <Text className="text-center text-xs text-muted">Tap to pack · tap the circle to choose who handles it · hold to remove</Text>
         </View>
 
         {starred ? (

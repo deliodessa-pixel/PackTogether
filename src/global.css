@@ -93,6 +93,9 @@
   --color-peach-ink: #9A4529;
   --color-blush: #F4DDD3;
   --color-pending: #ECE4D8;
+  /* Dusty blue: who is handling an item */
+  --color-dusty: #E3EDF4;
+  --color-dusty-ink: #3F6683;
   --font-serif: 'Lora_700Bold';
   --font-serif-semi: 'Lora_600SemiBold';
   --font-serif-med: 'Lora_500Medium';

@@ -15,18 +15,20 @@ import { Palette } from '@/constants/theme';
 import { confirmDelete } from '@/lib/confirm';
 import { fadeIn, springs, timing } from '@/lib/motion';
 import { useTripStore } from '../store/trip-store';
-import type { Item } from '../types';
+import type { Item, Traveler } from '../types';
 import { isRTL } from '../utils';
+import { HandlerBadge } from './handler-badge';
 import { pillKey, StatusPill } from './status-pill';
 
 /**
  * The signature moment, the pack tick: the box presses in, refills forest with a springy
  * check, the pill crossfades to "Packed ✓" and a success haptic lands.
  */
-export function PackRow({ item, showOwner }: { item: Item; showOwner?: string }) {
+export function PackRow({ item, showOwner, travelers }: { item: Item; showOwner?: string; travelers?: Traveler[] }) {
   const updateItem = useTripStore((s) => s.updateItem);
   const deleteItem = useTripStore((s) => s.deleteItem);
   const packed = item.packed;
+  const handler = travelers?.find((t) => t.id === item.responsible_id)?.name;
 
   const fill = useSharedValue(packed ? 1 : 0);
   const scale = useSharedValue(1);
@@ -78,12 +80,17 @@ export function PackRow({ item, showOwner }: { item: Item; showOwner?: string })
         <Text className="text-[15px] text-foreground" numberOfLines={1} style={isRTL(item.name) ? { writingDirection: 'rtl', textAlign: 'right' } : undefined}>
           {item.name}
         </Text>
-        {showOwner || item.notes ? (
+        {showOwner || item.notes || handler ? (
           <Text className="text-xs text-muted" numberOfLines={1}>
-            {[showOwner, item.notes].filter(Boolean).join(' · ')}
+            {showOwner ? `For ${showOwner}` : null}
+            {showOwner && handler ? ' · ' : null}
+            {handler ? <Text className="text-dusty-ink">{handler} handles it</Text> : null}
+            {(showOwner || handler) && item.notes ? ' · ' : null}
+            {item.notes}
           </Text>
         ) : null}
       </View>
+      {travelers ? <HandlerBadge item={item} travelers={travelers} /> : null}
       <Text className="text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
         ×{item.qty}
       </Text>

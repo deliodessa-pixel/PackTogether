@@ -16,7 +16,8 @@ export type Trip = {
   created_by: string;
 };
 
-export type Member = { userId: string; name: string; lastSeen: string };
+/** travelerId: which family member this account said it is (null until they pick). */
+export type Member = { userId: string; name: string; lastSeen: string; travelerId?: string | null };
 export type Traveler = { id: string; trip_id: string; name: string; kind: TravelerKind; position: number };
 export type Item = {
   id: string;
@@ -28,6 +29,8 @@ export type Item = {
   packed: boolean;
   shopping: ShoppingState;
   notes: string;
+  /** Who is handling it (a traveler on this trip), separate from who it is for. */
+  responsible_id?: string | null;
   updated_at: string;
 };
 export type TripDocument = {
@@ -69,6 +72,8 @@ export type Activity = {
 export type TripBundle = {
   trip: Trip;
   me: string;
+  /** The family member this account is: chosen, or matched by name. */
+  meTravelerId?: string | null;
   members: Member[];
   travelers: Traveler[];
   items: Item[];

@@ -84,10 +84,15 @@ async function bundle(db: DB, tripId: string, userId: string) {
     db.select().from(documents).where(eq(documents.trip_id, tripId)).orderBy(asc(documents.created_at)),
     db.select().from(activity).where(eq(activity.trip_id, tripId)).orderBy(desc(activity.created_at)).limit(30),
   ])
+  // Which family member this account is: the one they chose, else a traveler with the same name.
+  const mine = members.find((m) => m.user_id === userId)
+  const byName = people.find((p) => p.name.trim().toLowerCase() === mine?.display_name.trim().toLowerCase())
+  const meTraveler = people.find((p) => p.id === mine?.traveler_id) ?? byName
   return {
     trip,
     me: userId,
-    members: members.map((m) => ({ userId: m.user_id, name: m.display_name, lastSeen: m.last_seen })),
+    meTravelerId: meTraveler?.id ?? null,
+    members: members.map((m) => ({ userId: m.user_id, name: m.display_name, lastSeen: m.last_seen, travelerId: m.traveler_id })),
     travelers: people,
     items: its,
     // The storage key never leaves the server; the app only learns that a file exists.
@@ -223,6 +228,29 @@ tripRoutes.patch('/trips/:id/info', async (c) => {
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
+// Who am I in this family? Links the signed-in account to one traveler on the trip (or clears it).
+tripRoutes.patch('/trips/:id/me', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const b = await c.req.json<Record<string, unknown>>()
+  const travelerId = clean(b.travelerId, 64) || null
+  if (travelerId) {
+    const [t] = await db.select().from(travelers).where(and(eq(travelers.id, travelerId), eq(travelers.trip_id, id)))
+    if (!t) return c.json({ error: 'That person is not on this trip.' }, 400)
+  }
+  await db.update(tripMembers).set({ traveler_id: travelerId }).where(and(eq(tripMembers.trip_id, id), eq(tripMembers.user_id, c.get('userId'))))
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+/** A responsible person from a body: undefined = not sent, null = nobody, else a traveler on this trip. */
+async function readResponsible(db: DB, tripId: string, b: Record<string, unknown>) {
+  if (!('responsibleId' in b)) return { ok: true as const, value: undefined }
+  const rid = clean(b.responsibleId, 64)
+  if (!rid) return { ok: true as const, value: null }
+  const [t] = await db.select().from(travelers).where(and(eq(travelers.id, rid), eq(travelers.trip_id, tripId)))
+  return t ? { ok: true as const, value: t.id, name: t.name } : { ok: false as const }
+}
+
 tripRoutes.post('/trips/:id/travelers', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
@@ -250,7 +278,9 @@ tripRoutes.post('/trips/:id/items', async (c) => {
   if (!name || !travelerId) return c.json({ error: 'Name the item and pick who it is for.' }, 400)
   const [t] = await db.select().from(travelers).where(and(eq(travelers.id, travelerId), eq(travelers.trip_id, id)))
   if (!t) return c.json({ error: 'That traveler is not on this trip.' }, 400)
-  await db.insert(items).values({ id: uid(), trip_id: id, traveler_id: travelerId, category, name, qty, packed, shopping, notes: f.notes ?? '', status: legacyStatus(packed, shopping) })
+  const resp = await readResponsible(db, id, b)
+  if (!resp.ok) return c.json({ error: 'That person is not on this trip.' }, 400)
+  await db.insert(items).values({ id: uid(), trip_id: id, traveler_id: travelerId, responsible_id: resp.value ?? null, category, name, qty, packed, shopping, notes: f.notes ?? '', status: legacyStatus(packed, shopping) })
   await log(db, id, (c.get('memberName') ?? 'Someone'), shopping === 'need' ? 'added to buy' : 'added', `${name} – ${t.name}`, shopping === 'need' ? 'buy' : 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
 })
@@ -263,14 +293,21 @@ tripRoutes.patch('/trips/:id/items/:itemId', async (c) => {
   const [it] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.trip_id, id)))
   if (!it) return c.json({ error: 'not_found' }, 404)
   const f = readItemFields(b)
+  const resp = await readResponsible(db, id, b)
+  if (!resp.ok) return c.json({ error: 'That person is not on this trip.' }, 400)
+  // Packing and shopping only change when sent: assigning someone never packs or buys anything.
   const packed = f.packed ?? it.packed
   const shopping = f.shopping ?? it.shopping
   const patch: Partial<typeof items.$inferInsert> = { ...f, packed, shopping, status: legacyStatus(packed, shopping), updated_at: new Date() }
+  if (resp.value !== undefined) patch.responsible_id = resp.value
   await db.update(items).set(patch).where(eq(items.id, itemId))
   const [t] = await db.select().from(travelers).where(eq(travelers.id, it.traveler_id))
   const subject = `${it.name} – ${t?.name ?? ''}`
   const who = c.get('memberName') ?? 'Someone'
   if (packed !== it.packed) await log(db, id, who, packed ? 'packed' : 'unpacked', subject, packed ? 'check' : 'edit')
+  if (resp.value !== undefined && resp.value !== it.responsible_id) {
+    await log(db, id, who, resp.value ? `asked ${resp.name} to pack` : 'unassigned', it.name, 'edit')
+  }
   if (shopping !== it.shopping) {
     const verb = shopping === 'bought' ? 'marked as Bought' : shopping === 'need' ? 'added to buy' : 'took off the shopping list'
     await log(db, id, who, verb, subject, shopping === 'bought' ? 'check' : shopping === 'need' ? 'buy' : 'edit')

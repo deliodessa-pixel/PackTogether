@@ -36,6 +36,13 @@
       "when": 1795950893971,
       "tag": "0004_nostalgic_shinko_yamashiro",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795968153489,
+      "tag": "0005_clumsy_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,11 @@ type TripState = {
   joinTrip: (code: string, displayName: string) => Promise<void>;
   /** Pack or unpack, and/or change the shopping state. Optimistic. */
   updateItem: (item: Item, patch: { packed?: boolean; shopping?: ShoppingState }) => Promise<void>;
-  addItem: (body: { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string }) => Promise<void>;
+  /** Choose who handles an item, or null for no one. Never touches packed or shopping. Optimistic. */
+  assignItem: (item: Item, responsibleId: string | null) => Promise<void>;
+  /** Tell the trip which family member this account is. */
+  setMe: (travelerId: string | null) => Promise<void>;
+  addItem: (body: { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string; responsibleId?: string | null }) => Promise<void>;
   importItems: (body: { add: ImportAdd[]; merge: ImportMerge[] }) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   addTraveler: (name: string, kind: string) => Promise<void>;
@@ -108,6 +112,21 @@ export const useTripStore = create<TripState>()(
           }
         },
 
+        assignItem: async (item, responsibleId) => {
+          const data = get().data;
+          if (data) set({ data: { ...data, items: data.items.map((i) => (i.id === item.id ? { ...i, responsible_id: responsibleId } : i)) } });
+          try {
+            await send(`/items/${item.id}`, 'PATCH', { responsibleId });
+          } catch {
+            const d = get().data;
+            if (d) set({ data: { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, responsible_id: item.responsible_id ?? null } : i)) } });
+          }
+        },
+        setMe: async (travelerId) => {
+          const data = get().data;
+          if (data) set({ data: { ...data, meTravelerId: travelerId } });
+          await send('/me', 'PATCH', { travelerId }).catch(() => get().refresh());
+        },
         addItem: (body) => send('/items', 'POST', body),
         importItems: (body) => send('/items/import', 'POST', body),
         deleteItem: async (id) => {
