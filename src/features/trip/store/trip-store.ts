@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { apiCall } from '@/lib/api';
+import { type PickedFile, uploadForm } from '../wallet/files';
 import { zustandStorage } from '@/lib/storage';
 import type { Item, ShoppingState, TripBundle, TripDocument } from '../types';
 
@@ -26,6 +27,8 @@ type TripState = {
   addTraveler: (name: string, kind: string) => Promise<void>;
   updateTrip: (body: { name?: string; startDate?: string; endDate?: string }) => Promise<void>;
   addDocument: (body: { kind: string; title: string; details: string; fileName: string }) => Promise<void>;
+  /** Uploads a PDF or photo into the trip's private wallet. */
+  uploadDocument: (body: { kind: string; title: string; details: string; file: PickedFile }) => Promise<void>;
   toggleStar: (doc: TripDocument) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   reset: () => void;
@@ -115,6 +118,16 @@ export const useTripStore = create<TripState>()(
         addTraveler: (name, kind) => send('/travelers', 'POST', { name, kind }),
         updateTrip: (body) => send('/info', 'PATCH', body),
         addDocument: (body) => send('/documents', 'POST', body),
+        uploadDocument: async ({ file, ...fields }) => {
+          const tripId = get().data?.trip.id;
+          if (!tripId) return;
+          try {
+            const next = await uploadForm<TripBundle>(`/trips/${tripId}/documents/upload`, { ...fields, mime: file.mimeType }, file);
+            set({ data: next, lastSync: Date.now(), syncError: null });
+          } catch (e) {
+            throw new Error(readError(e));
+          }
+        },
         toggleStar: async (doc) => {
           const data = get().data;
           if (data) set({ data: { ...data, documents: data.documents.map((d) => (d.id === doc.id ? { ...d, starred: !doc.starred } : d)) } });

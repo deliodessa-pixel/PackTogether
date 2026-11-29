@@ -8,6 +8,7 @@ import { TabHeader } from '@/features/trip/components/brand-header';
 import { Chip } from '@/features/trip/components/chips';
 import { DocCard } from '@/features/trip/components/doc-card';
 import { PaperButton } from '@/features/trip/components/form';
+import { PlanBanner } from '@/features/trip/components/plan-banner';
 import { Panel } from '@/features/trip/components/panel';
 import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
@@ -35,6 +36,8 @@ export default function WalletScreen() {
           </View>
         </View>
 
+        {data.access ? <PlanBanner access={data.access} files={data.documents.filter((d) => d.has_file).length} /> : null}
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-2" contentContainerStyle={{ paddingHorizontal: 20 }}>
           {DOC_FILTERS.map((f) => (
             <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
@@ -55,7 +58,7 @@ export default function WalletScreen() {
           )}
         </View>
 
-        <PaperButton tone="sage" label="Add document" icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} />
+        <PaperButton tone="sage" label={data.access?.canUpload ? 'Add document or file' : 'Add booking details'} icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} />
       </ScrollView>
       <StatusScrim />
     </View>

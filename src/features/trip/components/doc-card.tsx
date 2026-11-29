@@ -5,6 +5,7 @@ import { Image } from '@/components/image';
 import { Pressable } from '@/components/pressable';
 import { Palette } from '@/constants/theme';
 import { useTripStore } from '../store/trip-store';
+import { openWalletFile } from '../wallet/files';
 import type { TripDocument } from '../types';
 import { docIcon } from '../utils';
 import { Panel } from './panel';
@@ -14,27 +15,59 @@ export const docImages: Record<string, number> = {
   windsor: require('@/assets/images/windsor-resort.jpg'),
 };
 
-function openDoc(doc: TripDocument) {
+/** Downloads the private file for this member and opens the system sheet to view, save or share it. */
+export async function openFile(doc: TripDocument) {
+  const tripId = useTripStore.getState().data?.trip.id;
+  if (!tripId || !doc.has_file) return;
+  try {
+    await openWalletFile(tripId, doc);
+  } catch {
+    Alert.alert('Couldn’t open the file', 'Check your connection and try again.');
+  }
+}
+
+function confirmRemove(doc: TripDocument) {
   const deleteDocument = useTripStore.getState().deleteDocument;
-  Alert.alert(doc.title, [doc.subtitle, ...doc.lines].filter(Boolean).join('\n'), [
-    { text: 'Remove', style: 'destructive', onPress: () => deleteDocument(doc.id) },
-    { text: 'Done', style: 'cancel' },
+  Alert.alert(
+    `Remove “${doc.title}”?`,
+    doc.has_file ? 'The file is deleted from the trip for everyone. This can’t be undone.' : 'It’s removed from the wallet for everyone.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => deleteDocument(doc.id) },
+    ],
+  );
+}
+
+function openDoc(doc: TripDocument) {
+  const body = [doc.subtitle, ...doc.lines.filter((l) => l !== doc.subtitle)].filter(Boolean).join('\n');
+  Alert.alert(doc.title, body || undefined, [
+    ...(doc.has_file ? [{ text: 'Open or share file', onPress: () => openFile(doc) }] : []),
+    { text: 'Remove', style: 'destructive' as const, onPress: () => confirmRemove(doc) },
+    { text: 'Done', style: 'cancel' as const },
   ]);
 }
 
-/** The red PDF row inside a wallet card. */
-export function PdfRow({ name, size }: { name: string; size: string | null }) {
-  return (
+/** The file row inside a wallet card. A stored file opens on tap; a bare name is only a label. */
+export function PdfRow({ doc }: { doc: TripDocument }) {
+  const image = (doc.mime ?? '').startsWith('image/');
+  const stored = !!doc.has_file;
+  const row = (
     <View className="flex-row items-center gap-3 rounded-xl border border-border bg-field px-3 py-2.5">
-      <View className="h-8 w-7 items-center justify-center rounded-md" style={{ backgroundColor: '#D9573E' }}>
-        <Text className="text-[8px] font-bold text-white">PDF</Text>
+      <View className="h-8 w-7 items-center justify-center rounded-md" style={{ backgroundColor: image ? '#5E8A6E' : '#D9573E' }}>
+        <Text className="text-[8px] font-bold text-white">{image ? 'IMG' : 'PDF'}</Text>
       </View>
       <View className="flex-1">
-        <Text className="text-sm text-foreground" numberOfLines={1}>{name}</Text>
-        {size ? <Text className="text-xs text-muted">{size}</Text> : null}
+        <Text className="text-sm text-foreground" numberOfLines={1}>{doc.file_name}</Text>
+        <Text className="text-xs text-muted">{stored ? [doc.file_size, 'Private to this trip'].filter(Boolean).join(' · ') : 'File name only · nothing uploaded'}</Text>
       </View>
-      <Icon sf="arrow.down.to.line" ion="download-outline" size={18} color={Palette.ink} />
+      {stored ? <Icon sf="square.and.arrow.up" ion="share-outline" size={18} color={Palette.ink} /> : null}
     </View>
+  );
+  if (!stored) return row;
+  return (
+    <Pressable onPress={() => openFile(doc)} accessibilityRole="button" accessibilityLabel={`Open ${doc.file_name}`}>
+      {row}
+    </Pressable>
   );
 }
 
@@ -68,7 +101,7 @@ export function DocCard({ doc }: { doc: TripDocument }) {
           {image ? <Image source={image} className="h-14 w-24 rounded-lg" contentFit="cover" /> : null}
           <Icon sf="chevron.right" ion="chevron-forward" size={14} color={Palette.muted} />
         </View>
-        {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
+        {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow doc={doc} /> : null}
       </Panel>
     </Pressable>
   );
@@ -96,7 +129,7 @@ export function BookingCard({ doc }: { doc: TripDocument }) {
             <View className="flex-row self-start items-center gap-1 rounded-full bg-pending px-2.5 py-1">
               <Text className="text-xs font-semibold text-muted">Sample · not uploaded</Text>
             </View>
-          ) : doc.file_name ? (
+          ) : doc.has_file ? (
             <View className="flex-row self-start items-center gap-1 rounded-full bg-sage px-2.5 py-1">
               <Icon sf="checkmark" ion="checkmark" size={11} color={Palette.sageInk} />
               <Text className="text-xs font-semibold text-sage-ink">Confirmed</Text>
@@ -110,7 +143,7 @@ export function BookingCard({ doc }: { doc: TripDocument }) {
           ) : null}
         </View>
       </View>
-      {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
+      {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow doc={doc} /> : null}
     </Panel>
   );
 }

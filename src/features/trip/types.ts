@@ -43,7 +43,18 @@ export type TripDocument = {
   starred: boolean;
   /** An example booking the app added, with no real confirmation behind it. */
   placeholder: boolean;
+  /** A real file is stored privately for this document (Explore). */
+  has_file?: boolean;
+  mime?: string | null;
   created_at: string;
+};
+/** What the trip's plan allows, computed by the server. */
+export type Access = {
+  plan: 'pack' | 'explore';
+  trial: boolean;
+  trialEndsAt: string;
+  canUpload: boolean;
+  canOpenFiles: boolean;
 };
 export type Activity = {
   id: number;
@@ -63,4 +74,5 @@ export type TripBundle = {
   items: Item[];
   documents: TripDocument[];
   activity: Activity[];
+  access?: Access;
 };

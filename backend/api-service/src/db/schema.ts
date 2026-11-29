@@ -48,6 +48,8 @@ export const trips = apiSchema.table('trips', {
   stops: jsonb('stops').notNull().default([]),
   invite_code: text('invite_code').notNull(),
   created_by: text('created_by').notNull(),
+  // 'pack' or 'explore'. Every trip gets Explore free for its first 30 days.
+  plan: text('plan').notNull().default('pack'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ codeIdx: uniqueIndex('trips_invite_code_idx').on(t.invite_code) }));
 
@@ -95,6 +97,9 @@ export const documents = apiSchema.table('documents', {
   starred: boolean('starred').notNull().default(false),
   // Example bookings the app seeds: never shown as a real uploaded confirmation.
   placeholder: boolean('placeholder').notNull().default(false),
+  // Uploaded file, kept in the private bucket and only served to trip members.
+  storage_key: text('storage_key'),
+  mime: text('mime'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('documents_trip_idx').on(t.trip_id) }));
 

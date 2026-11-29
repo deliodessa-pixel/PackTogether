@@ -3,6 +3,7 @@ import { and, asc, desc, eq } from 'drizzle-orm'
 import type { HonoEnv } from '../env'
 import { authMiddleware } from '../middleware/auth'
 import { createDb, schema, type DB } from '../db/client'
+import { Storage } from '../platform/storage'
 
 const { trips, tripMembers, travelers, items, documents, activity } = schema
 
@@ -52,6 +53,27 @@ async function membership(db: DB, tripId: string, userId: string) {
   return rows[0] ?? null
 }
 
+const TRIAL_DAYS = 30
+const MAX_FILE = 15 * 1024 * 1024
+const FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heic', 'image/webp': 'webp',
+}
+
+
+/**
+ * What the trip's plan allows. Explore (or the 30-day trial) can upload files. Files that were
+ * uploaded stay viewable, downloadable and removable on any plan: a downgrade never deletes them.
+ */
+function accessOf(trip: { plan: string; created_at: Date } | undefined) {
+  const created = trip ? new Date(trip.created_at).getTime() : Date.now()
+  const trialEndsAt = new Date(created + TRIAL_DAYS * 86400000)
+  const trial = trip?.plan !== 'explore' && Date.now() < trialEndsAt.getTime()
+  const explore = trip?.plan === 'explore' || trial
+  return { plan: trip?.plan === 'explore' ? 'explore' : 'pack', trial, trialEndsAt: trialEndsAt.toISOString(), canUpload: explore, canOpenFiles: true }
+}
+
+const formatSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
 async function bundle(db: DB, tripId: string, userId: string) {
   await db.update(tripMembers).set({ last_seen: new Date() }).where(and(eq(tripMembers.trip_id, tripId), eq(tripMembers.user_id, userId)))
   const [trip] = await db.select().from(trips).where(eq(trips.id, tripId))
@@ -68,8 +90,10 @@ async function bundle(db: DB, tripId: string, userId: string) {
     members: members.map((m) => ({ userId: m.user_id, name: m.display_name, lastSeen: m.last_seen })),
     travelers: people,
     items: its,
-    documents: docs,
+    // The storage key never leaves the server; the app only learns that a file exists.
+    documents: docs.map(({ storage_key, ...d }) => ({ ...d, has_file: !!storage_key })),
     activity: acts,
+    access: accessOf(trip),
   }
 }
 
@@ -314,6 +338,68 @@ tripRoutes.post('/trips/:id/documents', async (c) => {
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
+// Upload a file into the trip's private storage. Explore / trial only.
+tripRoutes.post('/trips/:id/documents/upload', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const [trip] = await db.select().from(trips).where(eq(trips.id, id))
+  if (!accessOf(trip).canUpload) {
+    return c.json({ error: 'Uploading files is part of Explore. Your trip is on Pack, and the files already in the wallet are kept.' }, 402)
+  }
+  const form = await c.req.formData().catch(() => null)
+  const file = form?.get('file')
+  if (!form || !file || typeof file === 'string') return c.json({ error: 'Choose a file to upload.' }, 400)
+  const blob = file as unknown as File
+  const declared = (blob.type || '').toLowerCase().split(';')[0]!.trim()
+  const hinted = clean(form.get('mime'), 40).toLowerCase()
+  const mime = FILE_TYPES[declared] ? declared : hinted
+  if (!FILE_TYPES[mime]) return c.json({ error: 'Upload a PDF or a photo (JPEG, PNG, HEIC or WebP).' }, 400)
+  if (blob.size > MAX_FILE) return c.json({ error: 'That file is over 15 MB. Try a smaller copy.' }, 400)
+  if (!blob.size) return c.json({ error: 'That file is empty.' }, 400)
+  // Check the bytes look like what was claimed: PDF, JPEG, PNG, WebP or HEIC.
+  const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
+  const ascii = (a: number, b: number) => String.fromCharCode(...head.slice(a, b))
+  const sniffOk =
+    mime === 'application/pdf' ? ascii(0, 4) === '%PDF'
+    : mime === 'image/jpeg' ? head[0] === 0xff && head[1] === 0xd8
+    : mime === 'image/png' ? head[0] === 0x89 && ascii(1, 4) === 'PNG'
+    : mime === 'image/webp' ? ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
+    : ascii(4, 8) === 'ftyp'
+  if (!sniffOk) return c.json({ error: 'That file doesn’t look like a PDF or photo. Try exporting it again.' }, 400)
+  const title = clean(form.get('title'), 60) || clean(blob.name, 60) || 'Document'
+  const kind = DOC_KINDS.includes(form.get('kind') as never) ? String(form.get('kind')) : 'other'
+  const details = clean(form.get('details'), 120)
+  const docId = uid()
+  const key = `trips/${id}/docs/${docId}`
+  const name = clean(blob.name, 80) || `${title}.${FILE_TYPES[mime]}`
+  await new Storage(c.env).put('storage', key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
+  await db.insert(documents).values({
+    id: docId, trip_id: id, kind, title, subtitle: details, lines: details ? [details] : [],
+    file_name: name, file_size: formatSize(blob.size), mime, storage_key: key,
+  })
+  await log(db, id, (c.get('memberName') ?? 'Someone'), 'uploaded', `“${title}”`, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+// The file itself, only for signed-in trip members (membership is checked above). Never cached.
+tripRoutes.get('/trips/:id/documents/:docId/file', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const [d] = await db.select().from(documents).where(and(eq(documents.id, c.req.param('docId')), eq(documents.trip_id, id)))
+  if (!d?.storage_key) return c.json({ error: 'not_found' }, 404)
+  const obj = await new Storage(c.env).get('storage', d.storage_key)
+  if (!obj) return c.json({ error: 'not_found' }, 404)
+  const name = (d.file_name ?? 'document').replace(/[^\w.\- ]+/g, '_')
+  return new Response(obj.body as unknown as ReadableStream, {
+    headers: {
+      'Content-Type': d.mime ?? obj.httpMetadata?.contentType ?? 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(d.file_name ?? 'document')}`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+})
+
 tripRoutes.patch('/trips/:id/documents/:docId', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
@@ -329,6 +415,7 @@ tripRoutes.delete('/trips/:id/documents/:docId', async (c) => {
   const id = c.req.param('id')
   const [d] = await db.select().from(documents).where(and(eq(documents.id, c.req.param('docId')), eq(documents.trip_id, id)))
   if (d) {
+    if (d.storage_key) await new Storage(c.env).delete('storage', d.storage_key)
     await db.delete(documents).where(eq(documents.id, d.id))
     await log(db, id, (c.get('memberName') ?? 'Someone'), 'removed', `“${d.title}”`, 'edit')
   }

@@ -29,6 +29,13 @@
       "when": 1795944916081,
       "tag": "0003_split_status_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795950893971,
+      "tag": "0004_nostalgic_shinko_yamashiro",
+      "breakpoints": true
     }
   ]
 }

@@ -107,6 +107,7 @@ function Gate() {
         <Stack.Screen name="edit-trip" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7, 1], sheetGrabberVisible: true }} />
         <Stack.Screen name="import-list" options={{ presentation: 'modal' }} />
         <Stack.Screen name="export-list" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   );
