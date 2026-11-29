@@ -42,13 +42,13 @@ type CategoryTileProps = {
 export function CategoryTile({ label, count, icon, selected, onPress }: CategoryTileProps) {
   const color = selected ? Palette.white : Palette.ink;
   return (
-    <View className="flex-1">
+    <View className="min-w-[84px]">
       <Pressable
         onPress={onPress}
         accessibilityState={{ selected }}
-        className={cn('items-center gap-1 rounded-2xl px-1 py-3', selected ? 'bg-accent' : 'bg-surface-secondary')}>
+        className={cn('items-center gap-1 rounded-2xl px-3 py-3', selected ? 'bg-accent' : 'bg-surface-secondary')}>
         <Icon sf={icon.sf} ion={icon.ion} size={22} color={color} />
-        <Text numberOfLines={1} adjustsFontSizeToFit className={cn('text-[13px] font-medium', selected ? 'text-accent-foreground' : 'text-foreground')}>
+        <Text numberOfLines={1} className={cn('text-[13px] font-medium', selected ? 'text-accent-foreground' : 'text-foreground')}>
           {label} ({count})
         </Text>
       </Pressable>

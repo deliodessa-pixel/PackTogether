@@ -38,6 +38,16 @@ export function PdfRow({ name, size }: { name: string; size: string | null }) {
   );
 }
 
+/** Shown instead of a file for the trip's sample bookings: nothing has been uploaded. */
+export function SampleNote() {
+  return (
+    <View className="flex-row items-center gap-2 rounded-xl border border-dashed border-border px-3 py-2.5">
+      <Icon sf="doc.badge.plus" ion="document-outline" size={16} color={Palette.muted} />
+      <Text className="flex-1 text-[13px] text-muted">Sample entry · no confirmation attached</Text>
+    </View>
+  );
+}
+
 /** One wallet entry: icon, title, details, optional painted thumbnail, then its PDF. */
 export function DocCard({ doc }: { doc: TripDocument }) {
   const icon = docIcon(doc.kind, doc.title);
@@ -58,7 +68,7 @@ export function DocCard({ doc }: { doc: TripDocument }) {
           {image ? <Image source={image} className="h-14 w-24 rounded-lg" contentFit="cover" /> : null}
           <Icon sf="chevron.right" ion="chevron-forward" size={14} color={Palette.muted} />
         </View>
-        {doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
+        {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
       </Panel>
     </Pressable>
   );
@@ -82,10 +92,16 @@ export function BookingCard({ doc }: { doc: TripDocument }) {
             </Pressable>
           </View>
           <Text className="text-sm text-muted">{doc.kind === 'hotel' ? 'Hotel Confirmation' : 'Confirmation'}</Text>
-          <View className="flex-row self-start items-center gap-1 rounded-full bg-sage px-2.5 py-1">
-            <Icon sf="checkmark" ion="checkmark" size={11} color={Palette.sageInk} />
-            <Text className="text-xs font-semibold text-sage-ink">Confirmed</Text>
-          </View>
+          {doc.placeholder ? (
+            <View className="flex-row self-start items-center gap-1 rounded-full bg-pending px-2.5 py-1">
+              <Text className="text-xs font-semibold text-muted">Sample · not uploaded</Text>
+            </View>
+          ) : doc.file_name ? (
+            <View className="flex-row self-start items-center gap-1 rounded-full bg-sage px-2.5 py-1">
+              <Icon sf="checkmark" ion="checkmark" size={11} color={Palette.sageInk} />
+              <Text className="text-xs font-semibold text-sage-ink">Confirmed</Text>
+            </View>
+          ) : null}
           {doc.lines[0] || doc.subtitle ? (
             <View className="flex-row items-center gap-1.5">
               <Icon sf="calendar" ion="calendar-outline" size={13} color={Palette.muted} />
@@ -94,7 +110,7 @@ export function BookingCard({ doc }: { doc: TripDocument }) {
           ) : null}
         </View>
       </View>
-      {doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
+      {doc.placeholder ? <SampleNote /> : doc.file_name ? <PdfRow name={doc.file_name} size={doc.file_size} /> : null}
     </Panel>
   );
 }

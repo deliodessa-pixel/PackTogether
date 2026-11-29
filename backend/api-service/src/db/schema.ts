@@ -75,6 +75,10 @@ export const items = apiSchema.table('items', {
   name: text('name').notNull(),
   qty: integer('qty').notNull().default(1),
   status: text('status').notNull().default('not_ready'),
+  // Packing and shopping are separate: an item can be bought but not packed yet.
+  packed: boolean('packed').notNull().default(false),
+  shopping: text('shopping').notNull().default('none'),
+  notes: text('notes').notNull().default(''),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('items_trip_idx').on(t.trip_id) }));
 
@@ -89,6 +93,8 @@ export const documents = apiSchema.table('documents', {
   file_size: text('file_size'),
   image: text('image'),
   starred: boolean('starred').notNull().default(false),
+  // Example bookings the app seeds: never shown as a real uploaded confirmation.
+  placeholder: boolean('placeholder').notNull().default(false),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('documents_trip_idx').on(t.trip_id) }));
 

@@ -6,8 +6,32 @@ import { createDb, schema, type DB } from '../db/client'
 
 const { trips, tripMembers, travelers, items, documents, activity } = schema
 
-const CATEGORIES = ['clothes', 'toiletries', 'medicine', 'documents'] as const
+const CATEGORIES = ['clothes', 'toiletries', 'medicine', 'documents', 'baby', 'electronics', 'shopping', 'before_trip', 'other'] as const
 const STATUSES = ['packed', 'need', 'not_ready', 'bought'] as const
+const SHOPPING = ['none', 'need', 'bought'] as const
+
+/** The old single status column, kept in step for anything that still reads it. */
+const legacyStatus = (packed: boolean, shopping: string) =>
+  packed ? 'packed' : shopping === 'need' ? 'need' : shopping === 'bought' ? 'bought' : 'not_ready'
+
+type ItemInput = { packed?: boolean; shopping?: string; notes?: string; qty?: number; name?: string; category?: string }
+
+/** Reads packed / shopping / notes from a body, accepting the old `status` too. */
+function readItemFields(b: Record<string, unknown>): ItemInput {
+  const out: ItemInput = {}
+  if (STATUSES.includes(b.status as never)) {
+    const st = String(b.status)
+    out.packed = st === 'packed'
+    if (st === 'need' || st === 'bought') out.shopping = st
+  }
+  if (typeof b.packed === 'boolean') out.packed = b.packed
+  if (SHOPPING.includes(b.shopping as never)) out.shopping = String(b.shopping)
+  if (typeof b.notes === 'string') out.notes = clean(b.notes, 300)
+  if (b.qty !== undefined) out.qty = Math.max(1, Math.min(999, Number(b.qty) || 1))
+  if (clean(b.name, 80)) out.name = clean(b.name, 80)
+  if (CATEGORIES.includes(b.category as never)) out.category = String(b.category)
+  return out
+}
 const DOC_KINDS = ['flight', 'hotel', 'insurance', 'other'] as const
 
 const uid = () => crypto.randomUUID()
@@ -114,13 +138,17 @@ tripRoutes.post('/trips', async (c) => {
     forAll('clothes', [['Extra gloves', 2, 'need']], [1])
     const rows = seed
       .filter(([p]) => people[p])
-      .map(([p, category, name, qty, status]) => ({ id: uid(), trip_id: id, traveler_id: people[p]!.id, category, name, qty, status }))
+      .map(([p, category, name, qty, status]) => {
+        // A starter list is a suggestion: nothing in it counts as packed until someone packs it.
+        const shopping = status === 'need' ? 'need' : 'none'
+        return { id: uid(), trip_id: id, traveler_id: people[p]!.id, category, name, qty, packed: false, shopping, status: legacyStatus(false, shopping) }
+      })
     if (rows.length) await db.insert(items).values(rows)
     await db.insert(documents).values([
-      { id: uid(), trip_id: id, kind: 'flight', title: 'Flights', subtitle: 'Dec 3 · Outgoing  |  Dec 10 · Return', lines: ['Outbound: Dec 3, 2026 (evening)', 'Return: Dec 10, 2026 (late)'], file_name: 'Flight_Confirmations.pdf', file_size: '2.4 MB' },
-      { id: uid(), trip_id: id, kind: 'hotel', title: 'Prague Hotel', subtitle: 'Dec 3 – 6 · Hotel in Prague', lines: ['Dec 3 – 6, 2026 · Prague'], file_name: 'Prague_Hotel_Confirmation.pdf', file_size: '1.1 MB', image: 'prague' },
-      { id: uid(), trip_id: id, kind: 'hotel', title: 'Windsor Resort', subtitle: 'Dec 6 – 8 · Špindlerův Mlýn', lines: ['Dec 6 – 8, 2026 · Špindlerův Mlýn'], file_name: 'Windsor_Confirmation.pdf', file_size: '1.3 MB', image: 'windsor', starred: true },
-      { id: uid(), trip_id: id, kind: 'insurance', title: 'Travel Insurance', subtitle: 'Travel Insurance – Family (4)', lines: ['Family of 4 · Dec 3 – 11, 2026'], file_name: 'Insurance_Policy.pdf', file_size: '1.9 MB' },
+      { id: uid(), trip_id: id, kind: 'flight', title: 'Flights', subtitle: 'Dec 3 · Outgoing  |  Dec 10 · Return', lines: ['Outbound: Dec 3, 2026 (evening)', 'Return: Dec 10, 2026 (late)'], placeholder: true },
+      { id: uid(), trip_id: id, kind: 'hotel', title: 'Prague Hotel', subtitle: 'Dec 3 – 6 · Hotel in Prague', lines: ['Dec 3 – 6, 2026 · Prague'], placeholder: true, image: 'prague' },
+      { id: uid(), trip_id: id, kind: 'hotel', title: 'Windsor Resort', subtitle: 'Dec 6 – 8 · Špindlerův Mlýn', lines: ['Dec 6 – 8, 2026 · Špindlerův Mlýn'], placeholder: true, image: 'windsor', starred: true },
+      { id: uid(), trip_id: id, kind: 'insurance', title: 'Travel Insurance', subtitle: 'Travel Insurance – Family (4)', lines: ['Family of 4 · Dec 3 – 11, 2026'], placeholder: true },
     ])
   }
   await log(db, id, me, 'started', 'the trip', 'edit')
@@ -191,13 +219,15 @@ tripRoutes.post('/trips/:id/items', async (c) => {
   const name = clean(b.name, 80)
   const travelerId = clean(b.travelerId, 64)
   const category = CATEGORIES.includes(b.category as never) ? String(b.category) : 'clothes'
-  const status = STATUSES.includes(b.status as never) ? String(b.status) : 'not_ready'
-  const qty = Math.max(1, Math.min(99, Number(b.qty) || 1))
+  const f = readItemFields(b)
+  const packed = f.packed ?? false
+  const shopping = f.shopping ?? 'none'
+  const qty = f.qty ?? 1
   if (!name || !travelerId) return c.json({ error: 'Name the item and pick who it is for.' }, 400)
   const [t] = await db.select().from(travelers).where(and(eq(travelers.id, travelerId), eq(travelers.trip_id, id)))
   if (!t) return c.json({ error: 'That traveler is not on this trip.' }, 400)
-  await db.insert(items).values({ id: uid(), trip_id: id, traveler_id: travelerId, category, name, qty, status })
-  await log(db, id, (c.get('memberName') ?? 'Someone'), status === 'need' ? 'added to buy' : 'added', `${name} – ${t.name}`, status === 'need' ? 'buy' : 'edit')
+  await db.insert(items).values({ id: uid(), trip_id: id, traveler_id: travelerId, category, name, qty, packed, shopping, notes: f.notes ?? '', status: legacyStatus(packed, shopping) })
+  await log(db, id, (c.get('memberName') ?? 'Someone'), shopping === 'need' ? 'added to buy' : 'added', `${name} – ${t.name}`, shopping === 'need' ? 'buy' : 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
@@ -208,16 +238,55 @@ tripRoutes.patch('/trips/:id/items/:itemId', async (c) => {
   const b = await c.req.json<Record<string, unknown>>()
   const [it] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.trip_id, id)))
   if (!it) return c.json({ error: 'not_found' }, 404)
-  const patch: Partial<typeof items.$inferInsert> = { updated_at: new Date() }
-  if (STATUSES.includes(b.status as never)) patch.status = String(b.status)
-  if (b.qty !== undefined) patch.qty = Math.max(1, Math.min(99, Number(b.qty) || 1))
-  if (clean(b.name, 80)) patch.name = clean(b.name, 80)
+  const f = readItemFields(b)
+  const packed = f.packed ?? it.packed
+  const shopping = f.shopping ?? it.shopping
+  const patch: Partial<typeof items.$inferInsert> = { ...f, packed, shopping, status: legacyStatus(packed, shopping), updated_at: new Date() }
   await db.update(items).set(patch).where(eq(items.id, itemId))
-  if (patch.status && patch.status !== it.status) {
-    const [t] = await db.select().from(travelers).where(eq(travelers.id, it.traveler_id))
-    const subject = `${it.name} – ${t?.name ?? ''}`
-    const verb = patch.status === 'packed' ? 'packed' : patch.status === 'bought' ? 'marked as Bought' : patch.status === 'need' ? 'added to buy' : 'unpacked'
-    await log(db, id, (c.get('memberName') ?? 'Someone'), verb, subject, patch.status === 'need' ? 'buy' : patch.status === 'not_ready' ? 'edit' : 'check')
+  const [t] = await db.select().from(travelers).where(eq(travelers.id, it.traveler_id))
+  const subject = `${it.name} – ${t?.name ?? ''}`
+  const who = c.get('memberName') ?? 'Someone'
+  if (packed !== it.packed) await log(db, id, who, packed ? 'packed' : 'unpacked', subject, packed ? 'check' : 'edit')
+  if (shopping !== it.shopping) {
+    const verb = shopping === 'bought' ? 'marked as Bought' : shopping === 'need' ? 'added to buy' : 'took off the shopping list'
+    await log(db, id, who, verb, subject, shopping === 'bought' ? 'check' : shopping === 'need' ? 'buy' : 'edit')
+  }
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+// Import: adds new items and, only for the rows the person chose to merge, updates existing ones.
+tripRoutes.post('/trips/:id/items/import', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const b = await c.req.json<{ add?: Record<string, unknown>[]; merge?: Record<string, unknown>[] }>()
+  const add = Array.isArray(b.add) ? b.add.slice(0, 500) : []
+  const merge = Array.isArray(b.merge) ? b.merge.slice(0, 500) : []
+  const people = await db.select().from(travelers).where(eq(travelers.trip_id, id))
+  const ids = new Set(people.map((p) => p.id))
+  const rows = add.flatMap((r) => {
+    const f = readItemFields(r)
+    const travelerId = clean(r.travelerId, 64)
+    if (!f.name || !ids.has(travelerId)) return []
+    const packed = f.packed ?? false
+    const shopping = f.shopping ?? 'none'
+    return [{ id: uid(), trip_id: id, traveler_id: travelerId, category: f.category ?? 'other', name: f.name, qty: f.qty ?? 1, packed, shopping, notes: f.notes ?? '', status: legacyStatus(packed, shopping) }]
+  })
+  if (rows.length) await db.insert(items).values(rows)
+  let merged = 0
+  for (const m of merge) {
+    const itemId = clean(m.id, 64)
+    const [it] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.trip_id, id)))
+    if (!it) continue
+    const f = readItemFields(m)
+    const packed = f.packed ?? it.packed
+    const shopping = f.shopping ?? it.shopping
+    const notes = f.notes && !it.notes.includes(f.notes) ? [it.notes, f.notes].filter(Boolean).join(' · ').slice(0, 300) : it.notes
+    await db.update(items).set({ qty: f.qty ?? it.qty, packed, shopping, notes, status: legacyStatus(packed, shopping), updated_at: new Date() }).where(eq(items.id, it.id))
+    merged++
+  }
+  if (rows.length || merged) {
+    const parts = [rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : '', merged ? `merged ${merged}` : ''].filter(Boolean)
+    await log(db, id, c.get('memberName') ?? 'Someone', 'imported', parts.join(', '), 'edit')
   }
   return c.json(await bundle(db, id, c.get('userId')))
 })

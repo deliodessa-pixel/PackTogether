@@ -30,7 +30,14 @@ export const CATEGORIES: { key: Category; label: string; sf: string; ion: string
   { key: 'toiletries', label: 'Toiletries', sf: 'drop', ion: 'water-outline' },
   { key: 'medicine', label: 'Medicine', sf: 'cross.case', ion: 'medkit-outline' },
   { key: 'documents', label: 'Documents', sf: 'doc.text', ion: 'document-text-outline' },
+  { key: 'baby', label: 'Baby Essentials', sf: 'stroller', ion: 'happy-outline' },
+  { key: 'electronics', label: 'Electronics', sf: 'cable.connector', ion: 'phone-portrait-outline' },
+  { key: 'shopping', label: 'Shopping', sf: 'cart', ion: 'cart-outline' },
+  { key: 'before_trip', label: 'Before the Trip', sf: 'checklist', ion: 'list-outline' },
+  { key: 'other', label: 'Other', sf: 'square.grid.2x2', ion: 'grid-outline' },
 ];
+
+export const categoryLabel = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
 
 export const DOC_FILTERS: { key: DocKind | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -54,13 +61,16 @@ export function travelerIcon(kind: TravelerKind): { sf: string; ion: string } {
   return { sf: 'person.fill', ion: 'person' };
 }
 
-/** packed and bought both count as done; bought just still needs to go in the bag. */
+/** Only packed counts toward progress; "need to buy" is counted on its own and overlaps "still to pack". */
 export function packStats(items: Item[]) {
-  const packed = items.filter((i) => i.status === 'packed').length;
-  const need = items.filter((i) => i.status === 'need').length;
+  const packed = items.filter((i) => i.packed).length;
+  const need = items.filter((i) => i.shopping === 'need').length;
   const total = items.length;
-  return { packed, need, toPack: total - packed - need, total, pct: total ? Math.round((packed / total) * 100) : 0 };
+  return { packed, need, toPack: total - packed, total, pct: total ? Math.round((packed / total) * 100) : 0 };
 }
+
+/** True when the text contains Hebrew (or Arabic) letters, so it should read right to left. */
+export const isRTL = (s: string) => /[\u0590-\u05FF\u0600-\u06FF]/.test(s);
 
 export function travelerName(travelers: Traveler[], id: string) {
   return travelers.find((t) => t.id === id)?.name ?? '';

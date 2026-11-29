@@ -3,25 +3,29 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
+import { Switch } from 'heroui-native';
+
 import { Segmented } from '@/components/segmented';
 import { Chip } from '@/features/trip/components/chips';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import { useTripStore } from '@/features/trip/store/trip-store';
-import type { Category, ItemStatus } from '@/features/trip/types';
+import type { Category, ShoppingState } from '@/features/trip/types';
 import { CATEGORIES, travelerIcon } from '@/features/trip/utils';
 
-const STATUSES = ['not_ready', 'packed', 'need'] as const satisfies readonly ItemStatus[];
+const SHOPPING = ['none', 'need', 'bought'] as const satisfies readonly ShoppingState[];
 
 export default function AddItemSheet() {
   const data = useTrip();
   const addItem = useTripStore((s) => s.addItem);
-  const params = useLocalSearchParams<{ travelerId?: string; category?: string; status?: string }>();
+  const params = useLocalSearchParams<{ travelerId?: string; category?: string; shopping?: string }>();
   const travelers = data?.travelers ?? [];
 
   const [travelerId, setTravelerId] = useState(params.travelerId || travelers[0]?.id || '');
   const [category, setCategory] = useState<Category>((CATEGORIES.find((c) => c.key === params.category)?.key ?? 'clothes') as Category);
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>(params.status === 'need' ? 'need' : 'not_ready');
+  const [shopping, setShopping] = useState<ShoppingState>(params.shopping === 'need' ? 'need' : 'none');
+  const [packed, setPacked] = useState(false);
+  const [notes, setNotes] = useState('');
   const [name, setName] = useState('');
   const [qty, setQty] = useState('1');
   const [busy, setBusy] = useState(false);
@@ -31,7 +35,7 @@ export default function AddItemSheet() {
     setBusy(true);
     setError(null);
     try {
-      await addItem({ travelerId, category, name: name.trim(), qty: Math.max(1, parseInt(qty, 10) || 1), status });
+      await addItem({ travelerId, category, name: name.trim(), qty: Math.max(1, parseInt(qty, 10) || 1), packed, shopping, notes: notes.trim() });
       router.back();
     } catch {
       setError('Couldn’t add it. Check your connection and try again.');
@@ -72,9 +76,16 @@ export default function AddItemSheet() {
           </View>
         </View>
 
+        <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Size 4, the blue one" returnKeyType="done" />
+
         <View className="gap-2">
-          <Text className="text-[13px] font-medium text-muted">Status</Text>
-          <Segmented values={STATUSES} labels={['Not ready', 'Packed', 'Need to buy']} value={status} onChange={setStatus} />
+          <Text className="text-[13px] font-medium text-muted">Shopping</Text>
+          <Segmented values={SHOPPING} labels={['Have it', 'Need to buy', 'Bought']} value={shopping} onChange={setShopping} />
+        </View>
+
+        <View className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3">
+          <Text className="text-[15px] text-foreground">Already packed</Text>
+          <Switch isSelected={packed} onSelectedChange={setPacked} />
         </View>
 
         <ErrorNote message={error} />

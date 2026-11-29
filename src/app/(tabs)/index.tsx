@@ -55,9 +55,9 @@ export default function HomeScreen() {
   if (!data) return <View className="flex-1 bg-background" />;
   const { trip, travelers, items, documents } = data;
   const stats = packStats(items);
-  const missing = items.filter((i) => i.status === 'need');
+  const missing = items.filter((i) => i.shopping === 'need');
   const medicine = items.filter((i) => i.category === 'medicine');
-  const medLeft = medicine.filter((i) => i.status !== 'packed').length;
+  const medLeft = medicine.filter((i) => !i.packed).length;
   const docsTotal = items.filter((i) => i.category === 'documents');
   const docsPct = packStats(docsTotal).pct;
   const here = currentStop(trip.stops);

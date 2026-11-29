@@ -3,7 +3,10 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { apiCall } from '@/lib/api';
 import { zustandStorage } from '@/lib/storage';
-import type { Item, ItemStatus, TripBundle, TripDocument } from '../types';
+import type { Item, ShoppingState, TripBundle, TripDocument } from '../types';
+
+export type ImportAdd = { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string };
+export type ImportMerge = { id: string; qty?: number; packed?: boolean; shopping?: ShoppingState; notes?: string };
 
 type TripState = {
   /** The last trip the server sent, cached on the phone so it opens instantly. */
@@ -15,8 +18,10 @@ type TripState = {
   refresh: () => Promise<void>;
   createTrip: (body: { name: string; startDate: string; endDate: string; displayName: string; travelers: string[] }) => Promise<void>;
   joinTrip: (code: string, displayName: string) => Promise<void>;
-  setItemStatus: (item: Item, status: ItemStatus) => Promise<void>;
-  addItem: (body: { travelerId: string; category: string; name: string; qty: number; status: ItemStatus }) => Promise<void>;
+  /** Pack or unpack, and/or change the shopping state. Optimistic. */
+  updateItem: (item: Item, patch: { packed?: boolean; shopping?: ShoppingState }) => Promise<void>;
+  addItem: (body: { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string }) => Promise<void>;
+  importItems: (body: { add: ImportAdd[]; merge: ImportMerge[] }) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   addTraveler: (name: string, kind: string) => Promise<void>;
   updateTrip: (body: { name?: string; startDate?: string; endDate?: string }) => Promise<void>;
@@ -86,21 +91,22 @@ export const useTripStore = create<TripState>()(
           }
         },
 
-        setItemStatus: async (item, status) => {
+        updateItem: async (item, patch) => {
           // Optimistic: the tick lands instantly, the server confirms.
           const data = get().data;
           if (data) {
-            set({ data: { ...data, items: data.items.map((i) => (i.id === item.id ? { ...i, status } : i)) } });
+            set({ data: { ...data, items: data.items.map((i) => (i.id === item.id ? { ...i, ...patch } : i)) } });
           }
           try {
-            await send(`/items/${item.id}`, 'PATCH', { status });
+            await send(`/items/${item.id}`, 'PATCH', patch);
           } catch {
             const d = get().data;
-            if (d) set({ data: { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, status: item.status } : i)) } });
+            if (d) set({ data: { ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, packed: item.packed, shopping: item.shopping } : i)) } });
           }
         },
 
         addItem: (body) => send('/items', 'POST', body),
+        importItems: (body) => send('/items/import', 'POST', body),
         deleteItem: async (id) => {
           const data = get().data;
           if (data) set({ data: { ...data, items: data.items.filter((i) => i.id !== id) } });

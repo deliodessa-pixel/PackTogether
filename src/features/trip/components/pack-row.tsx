@@ -16,16 +16,17 @@ import { confirmDelete } from '@/lib/confirm';
 import { fadeIn, springs, timing } from '@/lib/motion';
 import { useTripStore } from '../store/trip-store';
 import type { Item } from '../types';
-import { StatusPill } from './status-pill';
+import { isRTL } from '../utils';
+import { pillKey, StatusPill } from './status-pill';
 
 /**
  * The signature moment, the pack tick: the box presses in, refills forest with a springy
  * check, the pill crossfades to "Packed ✓" and a success haptic lands.
  */
 export function PackRow({ item, showOwner }: { item: Item; showOwner?: string }) {
-  const setItemStatus = useTripStore((s) => s.setItemStatus);
+  const updateItem = useTripStore((s) => s.updateItem);
   const deleteItem = useTripStore((s) => s.deleteItem);
-  const packed = item.status === 'packed';
+  const packed = item.packed;
 
   const fill = useSharedValue(packed ? 1 : 0);
   const scale = useSharedValue(1);
@@ -52,11 +53,10 @@ export function PackRow({ item, showOwner }: { item: Item; showOwner?: string })
   }));
 
   const toggle = () => {
-    const next = packed ? 'not_ready' : 'packed';
     scale.set(withSequence(withTiming(0.82, timing.exit), withSpring(1, springs.settle)));
-    if (next === 'packed') Presets.System.notificationSuccess();
+    if (!packed) Presets.System.notificationSuccess();
     else Presets.System.selection();
-    setItemStatus(item, next);
+    updateItem(item, { packed: !packed });
   };
 
   return (
@@ -75,16 +75,20 @@ export function PackRow({ item, showOwner }: { item: Item; showOwner?: string })
         </Animated.View>
       </Animated.View>
       <View className="flex-1">
-        <Text className="text-[15px] text-foreground" numberOfLines={1}>
+        <Text className="text-[15px] text-foreground" numberOfLines={1} style={isRTL(item.name) ? { writingDirection: 'rtl', textAlign: 'right' } : undefined}>
           {item.name}
         </Text>
-        {showOwner ? <Text className="text-xs text-muted">{showOwner}</Text> : null}
+        {showOwner || item.notes ? (
+          <Text className="text-xs text-muted" numberOfLines={1}>
+            {[showOwner, item.notes].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
       </View>
       <Text className="text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
         ×{item.qty}
       </Text>
-      <Animated.View key={item.status} entering={fadeIn} className="w-[104px] items-end">
-        <StatusPill status={item.status} />
+      <Animated.View key={pillKey(item)} entering={fadeIn} className="w-[104px] items-end">
+        <StatusPill item={item} />
       </Animated.View>
     </RNPressable>
   );

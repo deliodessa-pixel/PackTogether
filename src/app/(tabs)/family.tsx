@@ -116,7 +116,7 @@ export default function FamilyScreen() {
             {travelers.map((t, n) => {
               const ic = travelerIcon(t.kind);
               const mine = data.items.filter((i) => i.traveler_id === t.id);
-              const packed = mine.filter((i) => i.status === 'packed').length;
+              const packed = mine.filter((i) => i.packed).length;
               return (
                 <Animated.View key={t.id} layout={reflow} entering={fadeIn} className={n ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
                   <Icon sf={ic.sf} ion={ic.ion} size={20} color={Palette.sageInk} />

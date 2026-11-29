@@ -1,5 +1,6 @@
-export type Category = 'clothes' | 'toiletries' | 'medicine' | 'documents';
-export type ItemStatus = 'packed' | 'need' | 'not_ready' | 'bought';
+export type Category = 'clothes' | 'toiletries' | 'medicine' | 'documents' | 'baby' | 'electronics' | 'shopping' | 'before_trip' | 'other';
+/** Shopping is tracked apart from packing: an item can be bought but not packed yet. */
+export type ShoppingState = 'none' | 'need' | 'bought';
 export type DocKind = 'flight' | 'hotel' | 'insurance' | 'other';
 export type TravelerKind = 'adult' | 'child' | 'baby';
 
@@ -24,7 +25,9 @@ export type Item = {
   category: Category;
   name: string;
   qty: number;
-  status: ItemStatus;
+  packed: boolean;
+  shopping: ShoppingState;
+  notes: string;
   updated_at: string;
 };
 export type TripDocument = {
@@ -38,6 +41,8 @@ export type TripDocument = {
   file_size: string | null;
   image: string | null;
   starred: boolean;
+  /** An example booking the app added, with no real confirmation behind it. */
+  placeholder: boolean;
   created_at: string;
 };
 export type Activity = {

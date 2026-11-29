@@ -103,14 +103,24 @@ export default function PackingScreen() {
         </Panel>
 
         <View className="gap-3">
-          <Text className="font-serif text-[26px] text-foreground">Packing List</Text>
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="flex-1 font-serif text-[26px] text-foreground">Packing List</Text>
+            <Pressable onPress={() => router.push('/import-list')} accessibilityLabel="Import a list" className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5">
+              <Icon sf="square.and.arrow.down" ion="download-outline" size={14} color={Palette.sageInk} />
+              <Text className="text-[13px] font-medium text-sage-ink">Import</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push({ pathname: '/export-list', params: { scope: person === 'all' ? 'all' : 'person', person } })} accessibilityLabel="Export" className="flex-row items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5">
+              <Icon sf="square.and.arrow.up" ion="share-outline" size={14} color={Palette.sageInk} />
+              <Text className="text-[13px] font-medium text-sage-ink">Export</Text>
+            </Pressable>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
             <Chip label="All people" selected={person === 'all'} onPress={() => { setPerson('all'); setExpanded(false); }} />
             {travelers.map((t) => (
               <Chip key={t.id} label={t.name} icon={travelerIcon(t.kind)} selected={person === t.id} onPress={() => { setPerson(t.id); setExpanded(false); }} />
             ))}
           </ScrollView>
-          <View className="flex-row gap-2">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
             {CATEGORIES.map((c) => (
               <CategoryTile
                 key={c.key}
@@ -121,7 +131,7 @@ export default function PackingScreen() {
                 onPress={() => { setCategory(c.key); setExpanded(false); }}
               />
             ))}
-          </View>
+          </ScrollView>
         </View>
 
         <View className="gap-3">
