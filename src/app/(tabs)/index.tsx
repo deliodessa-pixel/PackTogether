@@ -214,7 +214,7 @@ function BeforeWeGoCard() {
           <Icon sf="checklist" ion="list-outline" size={26} color={Palette.dustyInk} />
           <View className="flex-1">
             <Text className="font-serif text-[19px] text-foreground">Before We Go</Text>
-            <Text className="text-[13px] text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+            <Text className="text-[13px] text-muted">
               {stats.total ? `${stats.done} of ${stats.total} done${stats.overdue ? ` · ${stats.overdue} overdue` : ''}` : 'Bookings, papers and chores to do first'}
             </Text>
           </View>

@@ -106,7 +106,7 @@ export default function BeforeWeGoScreen() {
         <Panel tone="sage" className="flex-row items-center gap-4">
           <ProgressRing pct={stats.pct} size={78} stroke={7} caption="Ready" />
           <View className="flex-1 gap-1">
-            <Text className="font-serif text-[19px] text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+            <Text className="font-serif text-[19px] text-foreground">
               {stats.total ? `${stats.done} of ${stats.total} done` : 'A fresh page'}
             </Text>
             <Text className="text-[13px] text-sage-ink">
@@ -123,13 +123,13 @@ export default function BeforeWeGoScreen() {
         </Panel>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
+          {me ? (
+            <Chip label="Mine" tone="dusty" icon={{ sf: 'person.crop.circle', ion: 'person-circle-outline' }} selected={mine} onPress={() => setMine((m) => !m)} />
+          ) : null}
           {TASK_FILTERS.map((f) => {
             const n = filterTasks(scoped, f.key).length;
             return <Chip key={f.key} label={n ? `${f.label} ${n}` : f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />;
           })}
-          {me ? (
-            <Chip label="Mine" tone="dusty" icon={{ sf: 'person.crop.circle', ion: 'person-circle-outline' }} selected={mine} onPress={() => setMine((m) => !m)} />
-          ) : null}
         </ScrollView>
 
         <ErrorNote message={error} />
