@@ -31,8 +31,10 @@ const EXAMPLE = `# Clothes
 ## To buy
 - Sunscreen
 - 2x Phone charger
-Паспорт ✅
-מברשת שיניים`;
+## Toiletries
+מברשת שיניים
+## Документы
+Паспорт ✅`;
 
 const SHOP_NEXT: Record<ShoppingState, ShoppingState> = { none: 'need', need: 'bought', bought: 'none' };
 const SHOP_LABEL: Record<ShoppingState, string> = { none: 'Have it', need: 'Need to buy', bought: 'Bought' };
@@ -242,7 +244,8 @@ export default function ImportScreen() {
               <View className="flex-row items-center gap-2.5">
                 <Pressable
                   onPress={() => update(r.key, { include: !r.include })}
-                  accessibilityLabel={`${r.include ? 'Leave out' : 'Include'} ${r.name}`}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`Include ${r.name}`}
                   accessibilityState={{ checked: r.include }}
                   hitSlop={6}
                   className={cn('size-6 items-center justify-center rounded-md border', r.include ? 'border-accent bg-accent' : 'border-border bg-surface')}>

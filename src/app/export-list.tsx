@@ -33,7 +33,7 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint: string;
         <Text className="text-[15px] text-foreground">{label}</Text>
         <Text className="text-xs text-muted">{hint}</Text>
       </View>
-      <Switch isSelected={value} onSelectedChange={onChange} />
+      <Switch isSelected={value} onSelectedChange={onChange} accessibilityLabel={label} />
     </View>
   );
 }

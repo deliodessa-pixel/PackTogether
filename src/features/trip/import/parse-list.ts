@@ -121,6 +121,8 @@ function parseLine(raw: string, ctx: Ctx): ParsedRow[] {
     line = strike[2]!;
   }
   if (PACKED_MARK.test(line)) packed = true;
+  // Ticked off under a "to buy" heading means it's already sorted, not still to buy.
+  if ((box || strike || PACKED_MARK.test(line)) && packed && ctx.shopping === 'need') shopping = 'bought';
   if (BOUGHT_MARK.test(line)) shopping = 'bought';
   else if (NEED_MARK.test(line)) shopping = 'need';
   const verb = line.match(/^(?:buy|to buy|купить|докупить|לקנות)\s+(.+)$/i);

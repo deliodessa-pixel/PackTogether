@@ -1,1 +1,2 @@
 - [App purpose](app-purpose.md): PackTogether = shared group-trip packing list, each person signs in and claims items
+- [Family languages](family-languages.md): lists are RU/EN/HE (RTL), Android needed too
