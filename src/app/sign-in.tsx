@@ -49,7 +49,7 @@ export default function SignInScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={110} keyboardShouldPersistTaps="handled" contentContainerClassName="pb-safe-offset-4">
+      <KeyboardAwareScrollView bottomOffset={260} keyboardShouldPersistTaps="handled" contentContainerClassName="pb-safe-offset-4">
         <View className="pt-safe-offset-6 items-center">
           <BrandLockup />
         </View>

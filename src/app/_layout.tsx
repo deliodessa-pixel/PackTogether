@@ -122,7 +122,6 @@ function Gate() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="forgot-password" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       </Stack.Protected>
-      <Stack.Screen name="reset-password" />
       <Stack.Protected guard={!!user && !trip}>
         <Stack.Screen name="setup" />
       </Stack.Protected>
@@ -145,6 +144,8 @@ function Gate() {
         <Stack.Screen name="companion" />
         <Stack.Screen name="shared/[id]" />
       </Stack.Protected>
+      {/* Last on purpose: after sign-in the router opens the first screen it may show. */}
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }

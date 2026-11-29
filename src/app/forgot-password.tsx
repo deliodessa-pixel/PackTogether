@@ -44,7 +44,7 @@ export default function ForgotPasswordSheet() {
             <View className="gap-2">
               <Text className="font-serif text-[24px] text-foreground">Check your email</Text>
               <Text className="text-[15px] text-muted">
-                If {sentTo} has an Aruzim account, a reset link is on its way. Open it on this phone to choose a new password. It can take a minute, and it may land in spam.
+                If {sentTo} has an account with us, a reset link is on its way. Open it on this phone to choose a new password. It can take a minute, and it may land in spam.
               </Text>
             </View>
             <PaperButton label="Back to sign in" onPress={() => router.back()} />
