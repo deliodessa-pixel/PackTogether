@@ -1,12 +1,13 @@
 import { Hono } from 'hono'
 import { and, asc, desc, eq } from 'drizzle-orm'
+import { copyBeforeTripItems, guessCategory, taskBodyToRow } from './tasks-shared'
 import type { HonoEnv } from '../env'
 import { authMiddleware } from '../middleware/auth'
 import { createDb, schema, type DB } from '../db/client'
 import { Storage } from '../platform/storage'
 import { noteFailedAttempt, sharingAdmin, tooManyAttempts } from './shared'
 
-const { trips, tripMembers, travelers, items, documents, activity } = schema
+const { trips, tripMembers, travelers, items, documents, activity, tripTasks } = schema
 
 const CATEGORIES = ['clothes', 'toiletries', 'medicine', 'documents', 'baby', 'electronics', 'shopping', 'before_trip', 'other'] as const
 const STATUSES = ['packed', 'need', 'not_ready', 'bought'] as const
@@ -85,6 +86,8 @@ async function bundle(db: DB, tripId: string, userId: string) {
     db.select().from(documents).where(eq(documents.trip_id, tripId)).orderBy(asc(documents.created_at)),
     db.select().from(activity).where(eq(activity.trip_id, tripId)).orderBy(desc(activity.created_at)).limit(30),
   ])
+  // Legacy "Before the Trip" packing entries become Before We Go tasks once. The items stay as they are.
+  const tasks = await copyBeforeTripItems(db, tripId, its)
   // Which family member this account is: the one they chose, else a traveler with the same name.
   const mine = members.find((m) => m.user_id === userId)
   const byName = people.find((p) => p.name.trim().toLowerCase() === mine?.display_name.trim().toLowerCase())
@@ -99,6 +102,8 @@ async function bundle(db: DB, tripId: string, userId: string) {
     // The storage key never leaves the server; the app only learns that a file exists.
     documents: docs.map(({ storage_key, ...d }) => ({ ...d, has_file: !!storage_key })),
     activity: acts,
+    // Family-only. Never added to the companion (shared) routes.
+    tasks,
     access: accessOf(trip),
   }
 }
@@ -288,6 +293,12 @@ tripRoutes.post('/trips/:id/items', async (c) => {
   if (!t) return c.json({ error: 'That traveler is not on this trip.' }, 400)
   const resp = await readResponsible(db, id, b)
   if (!resp.ok) return c.json({ error: 'That person is not on this trip.' }, 400)
+  // "Before the Trip" lives in Before We Go now: it becomes a task, never a packing item.
+  if (category === 'before_trip') {
+    await db.insert(tripTasks).values({ id: uid(), trip_id: id, title: name, category: guessCategory(name), notes: f.notes ?? '', responsible_id: resp.value ?? null, created_by: c.get('memberName') ?? '' })
+    await log(db, id, (c.get('memberName') ?? 'Someone'), 'added a to-do', name, 'edit')
+    return c.json(await bundle(db, id, c.get('userId')))
+  }
   await db.insert(items).values({ id: uid(), trip_id: id, traveler_id: travelerId, responsible_id: resp.value ?? null, category, name, qty, packed, shopping, notes: f.notes ?? '', status: legacyStatus(packed, shopping) })
   await log(db, id, (c.get('memberName') ?? 'Someone'), shopping === 'need' ? 'added to buy' : 'added', `${name} – ${t.name}`, shopping === 'need' ? 'buy' : 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
@@ -332,7 +343,14 @@ tripRoutes.post('/trips/:id/items/import', async (c) => {
   const merge = Array.isArray(b.merge) ? b.merge.slice(0, 500) : []
   const people = await db.select().from(travelers).where(eq(travelers.trip_id, id))
   const ids = new Set(people.map((p) => p.id))
-  const rows = add.flatMap((r) => {
+  // Imported "Before the Trip" lines become Before We Go tasks (To Do), not packing items.
+  const taskRows = add.flatMap((r) => {
+    const f = readItemFields(r)
+    if (f.category !== 'before_trip' || !f.name) return []
+    return [{ id: uid(), trip_id: id, title: f.name, category: guessCategory(f.name), notes: f.notes ?? '', created_by: c.get('memberName') ?? '' }]
+  })
+  if (taskRows.length) await db.insert(tripTasks).values(taskRows)
+  const rows = add.filter((r) => r.category !== 'before_trip').flatMap((r) => {
     const f = readItemFields(r)
     const travelerId = clean(r.travelerId, 64)
     if (!f.name || !ids.has(travelerId)) return []
@@ -353,8 +371,8 @@ tripRoutes.post('/trips/:id/items/import', async (c) => {
     await db.update(items).set({ qty: f.qty ?? it.qty, packed, shopping, notes, status: legacyStatus(packed, shopping), updated_at: new Date() }).where(eq(items.id, it.id))
     merged++
   }
-  if (rows.length || merged) {
-    const parts = [rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : '', merged ? `merged ${merged}` : ''].filter(Boolean)
+  if (rows.length || merged || taskRows.length) {
+    const parts = [rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : '', taskRows.length ? `${taskRows.length} to-do${taskRows.length === 1 ? '' : 's'}` : '', merged ? `merged ${merged}` : ''].filter(Boolean)
     await log(db, id, c.get('memberName') ?? 'Someone', 'imported', parts.join(', '), 'edit')
   }
   return c.json(await bundle(db, id, c.get('userId')))
@@ -467,3 +485,83 @@ tripRoutes.delete('/trips/:id/documents/:docId', async (c) => {
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
+
+// ---- Before We Go (trip to-dos). Membership is checked by the /trips/:id/* middleware above. ----
+
+const STATUS_WORDS: Record<string, string> = { todo: 'reopened', doing: 'started', done: 'finished', skipped: 'marked not needed' }
+
+async function addTasks(db: DB, tripId: string, who: string, bodies: Record<string, unknown>[]) {
+  const rows: (typeof tripTasks.$inferInsert)[] = []
+  for (const b of bodies) {
+    const parsed = await taskBodyToRow(db, tripId, { title: '', ...b })
+    if ('error' in parsed) return { error: parsed.error }
+    const resp = await readResponsible(db, tripId, b)
+    if (!resp.ok) return { error: 'That person is not on this trip.' }
+    // New tasks always start as To Do, templates included.
+    rows.push({ ...parsed.row, id: uid(), trip_id: tripId, title: parsed.row.title!, status: 'todo', responsible_id: resp.value ?? null, created_by: who })
+  }
+  if (rows.length) await db.insert(tripTasks).values(rows)
+  return { rows }
+}
+
+tripRoutes.post('/trips/:id/tasks', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const who = c.get('memberName') ?? 'Someone'
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}))
+  const res = await addTasks(db, id, who, [b as Record<string, unknown>])
+  if ('error' in res) return c.json({ error: res.error }, 400)
+  await log(db, id, who, 'added a to-do', res.rows[0]!.title, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+// Starter templates the person reviewed: adds only the ones they kept, all To Do.
+tripRoutes.post('/trips/:id/tasks/batch', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const who = c.get('memberName') ?? 'Someone'
+  const b = await c.req.json<{ tasks?: Record<string, unknown>[] }>().catch(() => ({} as { tasks?: Record<string, unknown>[] }))
+  const list = Array.isArray(b.tasks) ? b.tasks.slice(0, 40) : []
+  if (!list.length) return c.json({ error: 'Choose at least one task to add.' }, 400)
+  const res = await addTasks(db, id, who, list)
+  if ('error' in res) return c.json({ error: res.error }, 400)
+  await log(db, id, who, 'added', `${res.rows.length} to-do${res.rows.length === 1 ? '' : 's'}`, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+tripRoutes.patch('/trips/:id/tasks/:taskId', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const who = c.get('memberName') ?? 'Someone'
+  const [task] = await db.select().from(tripTasks).where(and(eq(tripTasks.id, c.req.param('taskId')), eq(tripTasks.trip_id, id)))
+  if (!task) return c.json({ error: 'That task was removed by someone else.' }, 404)
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>))
+  const parsed = await taskBodyToRow(db, id, b, task)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+  const resp = await readResponsible(db, id, b)
+  if (!resp.ok) return c.json({ error: 'That person is not on this trip.' }, 400)
+  const patch: Partial<typeof tripTasks.$inferInsert> = { ...parsed.row, updated_at: new Date() }
+  if (resp.value !== undefined) patch.responsible_id = resp.value
+  // Done is only ever set by someone choosing it; it is cleared the moment the task is reopened.
+  if (patch.status && patch.status !== task.status) {
+    patch.completed_at = patch.status === 'done' ? new Date() : null
+    patch.completed_by = patch.status === 'done' ? who : null
+  }
+  await db.update(tripTasks).set(patch).where(eq(tripTasks.id, task.id))
+  if (patch.status && patch.status !== task.status) await log(db, id, who, STATUS_WORDS[patch.status] ?? 'updated', task.title, patch.status === 'done' ? 'check' : 'edit')
+  else if (resp.value !== undefined && resp.value !== task.responsible_id) await log(db, id, who, resp.value ? `asked ${resp.name} to handle` : 'unassigned', task.title, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+tripRoutes.delete('/trips/:id/tasks/:taskId', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const [task] = await db.select().from(tripTasks).where(and(eq(tripTasks.id, c.req.param('taskId')), eq(tripTasks.trip_id, id)))
+  if (task) {
+    // A task copied from the packing list stays deleted: the copy is keyed on the item, which is kept.
+    if (task.source_item_id) await db.update(tripTasks).set({ trip_id: `deleted:${id}`, updated_at: new Date() }).where(eq(tripTasks.id, task.id))
+    else await db.delete(tripTasks).where(eq(tripTasks.id, task.id))
+    await log(db, id, c.get('memberName') ?? 'Someone', 'removed the to-do', task.title, 'edit')
+  }
+  return c.json(await bundle(db, id, c.get('userId')))
+})

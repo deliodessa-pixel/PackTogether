@@ -69,6 +69,41 @@ export type Activity = {
   created_at: string;
 };
 
+/** Before We Go: the family's trip to-dos. Separate from packing, never shown to companions. */
+export type TaskStatus = 'todo' | 'doing' | 'done' | 'skipped';
+export type TaskCategory = 'documents' | 'insurance' | 'connectivity' | 'bookings' | 'transport' | 'home' | 'other';
+export type TaskSubtask = { id: string; title: string; done: boolean };
+export type Task = {
+  id: string;
+  trip_id: string;
+  title: string;
+  category: TaskCategory;
+  notes: string;
+  /** YYYY-MM-DD, or '' for none. */
+  due_date: string;
+  status: TaskStatus;
+  responsible_id: string | null;
+  subtasks: TaskSubtask[];
+  /** '' | 'wallet' | 'doc:<document id>' */
+  link: string;
+  created_by: string;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+/** What the app sends when creating or editing a task. */
+export type TaskInput = {
+  title?: string;
+  category?: TaskCategory;
+  notes?: string;
+  dueDate?: string;
+  status?: TaskStatus;
+  responsibleId?: string | null;
+  subtasks?: (TaskSubtask | string)[];
+  link?: string;
+};
+
 export type TripBundle = {
   trip: Trip;
   me: string;
@@ -80,4 +115,6 @@ export type TripBundle = {
   documents: TripDocument[];
   activity: Activity[];
   access?: Access;
+  /** Missing in a cache saved before Before We Go existed. */
+  tasks?: Task[];
 };

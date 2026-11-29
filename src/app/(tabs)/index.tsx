@@ -12,7 +12,8 @@ import { Panel } from '@/features/trip/components/panel';
 import { ProgressRing } from '@/features/trip/components/progress-ring';
 import { SyncCard } from '@/features/trip/components/sync-card';
 import { StatusScrim } from '@/features/trip/components/status-scrim';
-import { useTrip } from '@/features/trip/hooks/use-trip-sync';
+import { dueLabel, isOpen, isOverdue, personName, sortTasks, taskStats } from '@/features/tasks/utils';
+import { useTasks, useTrip } from '@/features/trip/hooks/use-trip-sync';
 import type { Stop } from '@/features/trip/types';
 import { docIcon, formatRange, joinNames, packStats, shortRange, travelerName } from '@/features/trip/utils';
 
@@ -138,6 +139,8 @@ export default function HomeScreen() {
           </Panel>
         )}
 
+        <BeforeWeGoCard />
+
         <View className="flex-row gap-2">
           <Tile title="Packing" sf="tshirt" ion="shirt-outline" onPress={() => router.navigate('/packing')}>
             <Text className="text-center text-xs text-muted">By person & category</Text>
@@ -194,6 +197,51 @@ export default function HomeScreen() {
       </ScrollView>
       <StatusScrim />
     </View>
+  );
+}
+
+/** What's still open before departure: the next three, with what's late in terracotta. */
+function BeforeWeGoCard() {
+  const tasks = useTasks();
+  const data = useTrip();
+  const travelers = data?.travelers ?? [];
+  const stats = taskStats(tasks);
+  const next = sortTasks(tasks.filter(isOpen)).slice(0, 3);
+  return (
+    <Pressable onPress={() => router.push('/before-we-go')} accessibilityLabel="Before We Go">
+      <Panel className="gap-3">
+        <View className="flex-row items-center gap-3">
+          <Icon sf="checklist" ion="list-outline" size={26} color={Palette.dustyInk} />
+          <View className="flex-1">
+            <Text className="font-serif text-[19px] text-foreground">Before We Go</Text>
+            <Text className="text-[13px] text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+              {stats.total ? `${stats.done} of ${stats.total} done${stats.overdue ? ` · ${stats.overdue} overdue` : ''}` : 'Bookings, papers and chores to do first'}
+            </Text>
+          </View>
+          {stats.total ? <ProgressRing pct={stats.pct} size={48} stroke={5} /> : null}
+          <Icon sf="chevron.right" ion="chevron-forward" size={14} color={Palette.muted} />
+        </View>
+        {next.length ? (
+          <View className="rounded-xl border border-border bg-field px-3">
+            {next.map((t, i) => {
+              const late = isOverdue(t);
+              const who = personName(travelers, t.responsible_id);
+              return (
+                <View key={t.id} className={i ? 'flex-row items-center gap-2.5 border-t border-separator py-2.5' : 'flex-row items-center gap-2.5 py-2.5'}>
+                  <View className={late ? 'size-4 rounded-full border-[1.5px] border-terracotta' : 'size-4 rounded-full border-[1.5px] border-border'} />
+                  <Text className="flex-1 text-[14px] text-foreground" numberOfLines={1}>{t.title}{who ? <Text className="text-muted"> · {who}</Text> : null}</Text>
+                  {t.due_date ? <Text className={late ? 'text-xs font-semibold text-peach-ink' : 'text-xs text-muted'}>{dueLabel(t)}</Text> : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : stats.total ? (
+          <Text className="font-serif text-[15px] text-sage-ink">Everything before the trip is taken care of.</Text>
+        ) : (
+          <Text className="text-[14px] font-medium text-sage-ink">Start the list ›</Text>
+        )}
+      </Panel>
+    </Pressable>
   );
 }
 

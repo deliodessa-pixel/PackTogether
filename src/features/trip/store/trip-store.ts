@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { apiCall } from '@/lib/api';
 import { type PickedFile, uploadForm } from '../wallet/files';
 import { zustandStorage } from '@/lib/storage';
-import type { Item, ShoppingState, TripBundle, TripDocument } from '../types';
+import type { Item, ShoppingState, Task, TaskInput, TaskSubtask, TripBundle, TripDocument } from '../types';
 
 export type ImportAdd = { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string };
 export type ImportMerge = { id: string; qty?: number; packed?: boolean; shopping?: ShoppingState; notes?: string };
@@ -35,6 +35,12 @@ type TripState = {
   uploadDocument: (body: { kind: string; title: string; details: string; file: PickedFile }) => Promise<void>;
   toggleStar: (doc: TripDocument) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
+  /** Before We Go. Each throws an Error with a readable message when it is not saved. */
+  addTask: (body: TaskInput) => Promise<Task | undefined>;
+  addTasks: (list: TaskInput[]) => Promise<void>;
+  /** Optimistic; rolls back and throws if the server refuses or is unreachable. */
+  updateTask: (task: Task, patch: TaskInput) => Promise<void>;
+  deleteTask: (id: string) => Promise<void>;
   reset: () => void;
 };
 
@@ -47,7 +53,21 @@ const readError = (e: unknown) => {
       if (parsed.error && parsed.error.includes(' ')) return parsed.error;
     } catch {}
   }
-  return msg.includes('Network request failed') ? 'No connection. Changes will sync when you are back online.' : 'Could not reach the trip. Try again.';
+  return msg.includes('Network request failed') ? 'No connection. This change wasn’t saved. Try again when you’re back online.' : 'Could not reach the trip. Try again.';
+};
+
+/** Maps what the app sends to the columns it shows, for optimistic task edits. */
+const taskPatchToRow = (p: TaskInput): Partial<Task> => {
+  const r: Partial<Task> = {};
+  if (p.title !== undefined) r.title = p.title;
+  if (p.category !== undefined) r.category = p.category;
+  if (p.notes !== undefined) r.notes = p.notes;
+  if (p.dueDate !== undefined) r.due_date = p.dueDate;
+  if (p.status !== undefined) r.status = p.status;
+  if (p.responsibleId !== undefined) r.responsible_id = p.responsibleId;
+  if (p.link !== undefined) r.link = p.link;
+  if (p.subtasks !== undefined) r.subtasks = p.subtasks.filter((s): s is TaskSubtask => typeof s !== 'string');
+  return r;
 };
 
 export const useTripStore = create<TripState>()(
@@ -153,6 +173,54 @@ export const useTripStore = create<TripState>()(
           await send(`/documents/${doc.id}`, 'PATCH', { starred: !doc.starred }).catch(() => {});
         },
         deleteDocument: (id) => send(`/documents/${id}`, 'DELETE'),
+
+        addTask: async (body) => {
+          const before = new Set((get().data?.tasks ?? []).map((t) => t.id));
+          try {
+            await send('/tasks', 'POST', body);
+          } catch (e) {
+            throw new Error(readError(e));
+          }
+          return (get().data?.tasks ?? []).find((t) => !before.has(t.id));
+        },
+        addTasks: async (list) => {
+          try {
+            await send('/tasks/batch', 'POST', { tasks: list });
+          } catch (e) {
+            throw new Error(readError(e));
+          }
+        },
+        updateTask: async (task, patch) => {
+          const row = taskPatchToRow(patch);
+          const swap = (fn: (t: Task) => Task) => {
+            const d = get().data;
+            if (d) set({ data: { ...d, tasks: (d.tasks ?? []).map((t) => (t.id === task.id ? fn(t) : t)) } });
+          };
+          swap((t) => ({ ...t, ...row }));
+          try {
+            await send(`/tasks/${task.id}`, 'PATCH', patch);
+          } catch (e) {
+            // Put back only what this edit changed, keeping anything else that synced meanwhile.
+            const back: Partial<Task> = {};
+            for (const k of Object.keys(row) as (keyof Task)[]) (back as Record<string, unknown>)[k] = task[k];
+            swap((t) => ({ ...t, ...back }));
+            const msg = readError(e);
+            if (msg.includes('removed')) get().refresh();
+            throw new Error(msg);
+          }
+        },
+        deleteTask: async (id) => {
+          const data = get().data;
+          const prev = data?.tasks ?? [];
+          if (data) set({ data: { ...data, tasks: prev.filter((t) => t.id !== id) } });
+          try {
+            await send(`/tasks/${id}`, 'DELETE');
+          } catch (e) {
+            const d = get().data;
+            if (d) set({ data: { ...d, tasks: prev } });
+            throw new Error(readError(e));
+          }
+        },
         reset: () => set({ data: null, checked: false, lastSync: null, syncError: null }),
       };
     },

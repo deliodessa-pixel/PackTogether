@@ -117,6 +117,39 @@ export const activity = apiSchema.table('activity', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('activity_trip_idx').on(t.trip_id, t.created_at) }));
 
+/**
+ * Before We Go: the family's trip to-dos. Family-only: served only through /trips/:id/*
+ * (trip_members), never through the companion routes. Separate from items on purpose, so a
+ * task's status never mixes with packed or shopping.
+ */
+export const tripTasks = apiSchema.table('trip_tasks', {
+  id: text('id').primaryKey(),
+  trip_id: text('trip_id').notNull(),
+  title: text('title').notNull(),
+  // documents | insurance | connectivity | bookings | transport | home | other
+  category: text('category').notNull().default('other'),
+  notes: text('notes').notNull().default(''),
+  // YYYY-MM-DD, or '' for no due date.
+  due_date: text('due_date').notNull().default(''),
+  // todo | doing | done | skipped ("Not needed")
+  status: text('status').notNull().default('todo'),
+  responsible_id: text('responsible_id'),
+  // [{ id, title, done }]
+  subtasks: jsonb('subtasks').notNull().default([]),
+  // '' | 'wallet' | 'doc:<document id>'
+  link: text('link').notNull().default(''),
+  // The "Before the Trip" packing item this was copied from, so the copy happens once.
+  source_item_id: text('source_item_id'),
+  created_by: text('created_by').notNull().default(''),
+  completed_by: text('completed_by'),
+  completed_at: timestamp('completed_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  tripIdx: index('trip_tasks_trip_idx').on(t.trip_id),
+  sourceIdx: uniqueIndex('trip_tasks_source_item_idx').on(t.source_item_id),
+}));
+
 // ---- Selective Sharing (Travel Companions) ----
 // Companions are kept apart from trip_members on purpose: every /trips/:id/* route checks
 // trip_members, so a companion can never reach the family's private bundle through it.

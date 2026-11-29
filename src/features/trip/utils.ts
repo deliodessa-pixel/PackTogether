@@ -25,7 +25,11 @@ export function joinNames(names: string[]) {
   return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 }
 
-export const CATEGORIES: { key: Category; label: string; sf: string; ion: string }[] = [
+/**
+ * Every category a line can land in. "before_trip" is only offered by the importer: the
+ * server turns those lines into Before We Go to-dos rather than packing items.
+ */
+export const ALL_CATEGORIES: { key: Category; label: string; sf: string; ion: string }[] = [
   { key: 'clothes', label: 'Clothes', sf: 'tshirt', ion: 'shirt-outline' },
   { key: 'toiletries', label: 'Toiletries', sf: 'drop', ion: 'water-outline' },
   { key: 'medicine', label: 'Medicine', sf: 'cross.case', ion: 'medkit-outline' },
@@ -33,11 +37,14 @@ export const CATEGORIES: { key: Category; label: string; sf: string; ion: string
   { key: 'baby', label: 'Baby Essentials', sf: 'stroller', ion: 'happy-outline' },
   { key: 'electronics', label: 'Electronics', sf: 'cable.connector', ion: 'phone-portrait-outline' },
   { key: 'shopping', label: 'Shopping', sf: 'cart', ion: 'cart-outline' },
-  { key: 'before_trip', label: 'Before the Trip', sf: 'checklist', ion: 'list-outline' },
+  { key: 'before_trip', label: 'Before We Go (to-do)', sf: 'checklist', ion: 'list-outline' },
   { key: 'other', label: 'Other', sf: 'square.grid.2x2', ion: 'grid-outline' },
 ];
 
-export const categoryLabel = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
+/** Packing categories. To-dos live in Before We Go, never in the packing list. */
+export const CATEGORIES = ALL_CATEGORIES.filter((c) => c.key !== 'before_trip');
+
+export const categoryLabel = (key: string) => ALL_CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
 
 export const DOC_FILTERS: { key: DocKind | 'all'; label: string }[] = [
   { key: 'all', label: 'All' },

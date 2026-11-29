@@ -135,6 +135,9 @@ function Gate() {
         <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
         <Stack.Screen name="share-trip" options={{ presentation: 'modal' }} />
         <Stack.Screen name="manage-sharing" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="before-we-go" />
+        <Stack.Screen name="task" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="task-templates" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="companion" />

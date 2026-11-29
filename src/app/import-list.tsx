@@ -17,7 +17,7 @@ import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import { normalizeName, parseList, type ParsedRow } from '@/features/trip/import/parse-list';
 import { type ImportAdd, type ImportMerge, useTripStore } from '@/features/trip/store/trip-store';
 import type { Item, ShoppingState } from '@/features/trip/types';
-import { CATEGORIES, categoryLabel, isRTL, travelerIcon, travelerName } from '@/features/trip/utils';
+import { ALL_CATEGORIES, categoryLabel, isRTL, travelerIcon, travelerName } from '@/features/trip/utils';
 import { cn } from '@/lib/cn';
 import { fadeIn, reflow } from '@/lib/motion';
 
@@ -280,7 +280,7 @@ export default function ImportScreen() {
 
               {openCat === r.key ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pl-[34px]">
-                  {CATEGORIES.map((c) => (
+                  {ALL_CATEGORIES.map((c) => (
                     <Chip key={c.key} label={c.label} icon={c} selected={r.category === c.key} onPress={() => { update(r.key, { category: c.key }); setOpenCat(null); }} />
                   ))}
                 </ScrollView>
