@@ -122,7 +122,7 @@ export const useTripStore = create<TripState>()(
           const tripId = get().data?.trip.id;
           if (!tripId) return;
           try {
-            const next = await uploadForm<TripBundle>(`/trips/${tripId}/documents/upload`, { ...fields, mime: file.mimeType }, file);
+            const next = await uploadForm<TripBundle>(`/trips/${tripId}/documents/upload`, { ...fields, mime: file.mimeType, fileName: file.name }, file);
             set({ data: next, lastSync: Date.now(), syncError: null });
           } catch (e) {
             throw new Error(readError(e));

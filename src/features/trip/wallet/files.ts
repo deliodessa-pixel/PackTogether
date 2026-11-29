@@ -25,6 +25,8 @@ export async function uploadForm<T>(endpoint: string, fields: Record<string, str
   const token = await getBearerToken();
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  // The picker's copy has a random name; send the one the person saw.
+  if (!fields.fileName) form.append('fileName', picked.name);
   const file = new File(picked.uri);
   form.append('file', file as unknown as Blob, picked.name);
   const res = await fetch(`${API_URL}${endpoint}`, {

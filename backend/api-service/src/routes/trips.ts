@@ -371,7 +371,7 @@ tripRoutes.post('/trips/:id/documents/upload', async (c) => {
   const details = clean(form.get('details'), 120)
   const docId = uid()
   const key = `trips/${id}/docs/${docId}`
-  const name = clean(blob.name, 80) || `${title}.${FILE_TYPES[mime]}`
+  const name = clean(form.get('fileName'), 80) || clean(blob.name, 80) || `${title}.${FILE_TYPES[mime]}`
   await new Storage(c.env).put('storage', key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
   await db.insert(documents).values({
     id: docId, trip_id: id, kind, title, subtitle: details, lines: details ? [details] : [],
