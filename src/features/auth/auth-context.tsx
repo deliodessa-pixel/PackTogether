@@ -19,7 +19,10 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   fetchUser: () => Promise<void>;
-  deleteAccount: (password: string) => Promise<void>;
+  deleteAccount: (password?: string) => Promise<void>;
+  hasPassword: () => Promise<boolean>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -93,8 +96,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = () => signInWithSocial("google");
 
-  // Apple sign-in is not enabled for this app; email/password only.
-  const signInWithApple = () => signInWithSocial("apple");
+  const signInWithApple = async () => {
+    if (Platform.OS !== "ios") return signInWithSocial("apple");
+    // Native Apple Sign In on iOS: the system Face ID / password sheet.
+    const AppleAuthentication = require("expo-apple-authentication");
+    let credential;
+    try {
+      credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+    } catch (e: any) {
+      if (e?.code === "ERR_REQUEST_CANCELED") return;
+      throw e;
+    }
+    if (!credential.identityToken) {
+      throw new Error("No identity token received from Apple");
+    }
+    const { error } = await authClient.signIn.social({
+      provider: "apple",
+      idToken: { token: credential.identityToken },
+    });
+    if (error) throw new Error(error.message || "Apple sign in failed");
+    await fetchUser();
+  };
+
+  // The email links to the auth host, which sends the browser on to this
+  // redirect with ?token=… (the app's own deep link on a phone).
+  const requestPasswordReset = async (email: string) => {
+    const redirectTo =
+      Platform.OS === "web" ? `${window.location.origin}/reset-password` : Linking.createURL("reset-password");
+    const { error } = await authClient.requestPasswordReset({ email, redirectTo });
+    if (error) throw new Error(error.message || "Could not send the reset email");
+  };
+
+  const resetPassword = async (token: string, newPassword: string) => {
+    const { error } = await authClient.resetPassword({ token, newPassword });
+    if (error) throw new Error(error.message || "Could not reset the password");
+  };
+
+  const hasPassword = async () => {
+    const { data } = await authClient.listAccounts();
+    return !data || data.some((a: { providerId: string }) => a.providerId === "credential");
+  };
 
   const signOut = async () => {
     try {
@@ -107,8 +153,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteAccount = async (password: string) => {
-    const { error } = await authClient.deleteUser({ password });
+  // Google and Apple accounts have no password; their sign-in must be recent instead.
+  const deleteAccount = async (password?: string) => {
+    const { error } = await authClient.deleteUser(password ? { password } : {});
     if (error) throw new Error(error.message || "Could not delete the account");
     setUser(null);
     await clearAuthTokens();
@@ -116,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, signInWithEmail, signUpWithEmail, signInWithApple, signInWithGoogle, signOut, fetchUser, deleteAccount }}
+      value={{ user, loading, signInWithEmail, signUpWithEmail, signInWithApple, signInWithGoogle, signOut, fetchUser, deleteAccount, hasPassword, requestPasswordReset, resetPassword }}
     >
       {children}
     </AuthContext.Provider>

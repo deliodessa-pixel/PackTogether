@@ -1,10 +1,13 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { Image } from '@/components/image';
+import { Pressable } from '@/components/pressable';
 import { Segmented } from '@/components/segmented';
 import { useAuth } from '@/features/auth/auth-context';
+import { SocialButtons } from '@/features/auth/components/social-buttons';
 import { BrandLockup } from '@/features/trip/components/brand-header';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 
@@ -78,9 +81,24 @@ export default function SignInScreen() {
               textContentType={mode === 'up' ? 'newPassword' : 'password'}
               onSubmitEditing={ready ? submit : undefined}
             />
+            {mode === 'in' ? (
+              <Pressable
+                onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+                accessibilityRole="link"
+                hitSlop={8}
+                className="self-end py-1">
+                <Text className="text-[14px] font-medium text-sage-ink">Forgot password?</Text>
+              </Pressable>
+            ) : null}
           </View>
           <ErrorNote message={error} />
           <PaperButton label={mode === 'up' ? 'Create account' : 'Sign in'} onPress={submit} busy={busy} disabled={!ready} />
+          <View className="flex-row items-center gap-3">
+            <View className="h-px flex-1 bg-border" />
+            <Text className="text-[13px] text-muted">or</Text>
+            <View className="h-px flex-1 bg-border" />
+          </View>
+          <SocialButtons onError={setError} />
         </View>
       </KeyboardAwareScrollView>
     </View>

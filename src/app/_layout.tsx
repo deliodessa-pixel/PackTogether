@@ -120,7 +120,9 @@ function Gate() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.paper } }}>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="forgot-password" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       </Stack.Protected>
+      <Stack.Screen name="reset-password" />
       <Stack.Protected guard={!!user && !trip}>
         <Stack.Screen name="setup" />
       </Stack.Protected>

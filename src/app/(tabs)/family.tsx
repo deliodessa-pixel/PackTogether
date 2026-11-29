@@ -24,7 +24,7 @@ const KINDS = ['adult', 'child', 'baby'] as const satisfies readonly TravelerKin
 
 export default function FamilyScreen() {
   const data = useTrip();
-  const { signOut, deleteAccount } = useAuth();
+  const { signOut, deleteAccount, hasPassword } = useAuth();
   const addTraveler = useTripStore((s) => s.addTraveler);
   const reset = useTripStore((s) => s.reset);
   const [showAll, setShowAll] = useState(false);
@@ -53,18 +53,30 @@ export default function FamilyScreen() {
     reset();
   };
 
-  const runDelete = async (pw: string) => {
+  const runDelete = async (pw?: string) => {
     setError(null);
     try {
       await deleteAccount(pw);
       useSharedStore.getState().reset();
       reset();
     } catch {
-      setError('That password didn’t work, so your account is still here.');
+      setError(
+        pw
+          ? 'That password didn’t work, so your account is still here.'
+          : 'For your safety, sign out and sign back in with Google or Apple, then delete the account right away.',
+      );
     }
   };
 
-  const askDelete = () => {
+  const askDelete = async () => {
+    // Google and Apple accounts have no password to type; a plain confirm instead.
+    if (!(await hasPassword().catch(() => true))) {
+      Alert.alert('Delete your account?', 'This removes your account and signs you out on every phone.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => runDelete() },
+      ]);
+      return;
+    }
     if (Platform.OS === 'ios') {
       Alert.prompt(
         'Delete your account?',

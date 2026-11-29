@@ -17,6 +17,8 @@ export interface AuthEnv {
   GOOGLE_CLIENT_SECRET?: string
   APPLE_CLIENT_ID?: string
   APPLE_CLIENT_SECRET?: string
+  /** The iOS bundle id: the audience of tokens from the native Apple sheet. */
+  APPLE_APP_BUNDLE_IDENTIFIER?: string
   TRUSTED_ORIGINS?: string
   NEWLY_EMAIL_URL?: string
   NEWLY_EMAIL_TOKEN?: string
@@ -158,7 +160,9 @@ export function createAuth(env: AuthEnv, request?: Request) {
   }
   const appleOn = Boolean(env.APPLE_CLIENT_ID && env.APPLE_CLIENT_SECRET)
   if (appleOn) {
-    socialProviders.apple = { clientId: env.APPLE_CLIENT_ID, clientSecret: env.APPLE_CLIENT_SECRET }
+    // Accept both the web Service ID (Android/web redirect) and the iOS bundle id (native sheet).
+    const audience = [env.APPLE_CLIENT_ID!, ...(env.APPLE_APP_BUNDLE_IDENTIFIER ? [env.APPLE_APP_BUNDLE_IDENTIFIER] : [])]
+    socialProviders.apple = { clientId: env.APPLE_CLIENT_ID, clientSecret: env.APPLE_CLIENT_SECRET, audience }
   }
   const configuredOrigins = env.TRUSTED_ORIGINS
     ? env.TRUSTED_ORIGINS.split(',')
