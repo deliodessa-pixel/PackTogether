@@ -96,7 +96,7 @@ export default function PackingScreen() {
   const personLabel = person === 'all' ? 'Everyone' : travelerName(travelers, person);
   const pickedHandler = scope !== 'all' && scope !== 'mine' && scope !== 'unassigned' ? travelerName(travelers, scope) : '';
   const scopeLabel = scope === 'mine' ? ' · mine' : scope === 'unassigned' ? ' · unassigned' : pickedHandler ? ` · ${pickedHandler}` : '';
-  const pickScope = (s: string) => { setScope(s); setExpanded(false); };
+  const pickScope = (s: string) => { setScope(s); setExpanded(false); if (params.handler) router.setParams({ handler: undefined, t: undefined }); };
   const catLabel = CATEGORIES.find((c) => c.key === category)?.label ?? '';
 
   return (
@@ -138,11 +138,11 @@ export default function PackingScreen() {
               <Chip key={t.id} label={t.name} icon={travelerIcon(t.kind)} selected={person === t.id} onPress={() => { setPerson(t.id); setExpanded(false); }} />
             ))}
           </ScrollView>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
+          <ScrollView key={pickedHandler || 'scopes'} horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2" className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20 }}>
+            {pickedHandler ? <Chip label={`${pickedHandler} handles ✕`} tone="dusty" selected onPress={() => pickScope('all')} /> : null}
             <Chip label="All items" tone="dusty" selected={scope === 'all'} onPress={() => pickScope('all')} />
             <Chip label="My responsibilities" tone="dusty" icon={{ sf: 'person.crop.circle', ion: 'person-circle-outline' }} selected={scope === 'mine'} onPress={() => pickScope('mine')} />
             <Chip label="Unassigned" tone="dusty" icon={{ sf: 'person.badge.plus', ion: 'person-add-outline' }} selected={scope === 'unassigned'} onPress={() => pickScope('unassigned')} />
-            {pickedHandler ? <Chip label={`${pickedHandler} handles`} tone="dusty" selected onPress={() => pickScope('all')} /> : null}
           </ScrollView>
           {scope === 'mine' && !me ? (
             <Pressable onPress={() => router.push({ pathname: '/assign', params: { mode: 'me' } })} className="flex-row items-center gap-3 rounded-2xl bg-dusty px-4 py-3">

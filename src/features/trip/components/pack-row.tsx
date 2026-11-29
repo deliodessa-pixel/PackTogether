@@ -82,18 +82,20 @@ export function PackRow({ item, showOwner, travelers }: { item: Item; showOwner?
         </Text>
         {showOwner || item.notes || handler ? (
           <Text className="text-xs text-muted" numberOfLines={1}>
-            {showOwner ? `For ${showOwner}` : null}
+            {handler ? <Text className="text-dusty-ink">{handler} packs</Text> : null}
             {showOwner && handler ? ' · ' : null}
-            {handler ? <Text className="text-dusty-ink">{handler} handles it</Text> : null}
+            {showOwner ? `${handler ? 'for' : 'For'} ${showOwner}` : null}
             {(showOwner || handler) && item.notes ? ' · ' : null}
             {item.notes}
           </Text>
         ) : null}
       </View>
       {travelers ? <HandlerBadge item={item} travelers={travelers} /> : null}
-      <Text className="text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
-        ×{item.qty}
-      </Text>
+      {item.qty > 1 ? (
+        <Text className="text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+          ×{item.qty}
+        </Text>
+      ) : null}
       <Animated.View key={pillKey(item)} entering={fadeIn} className="w-[104px] items-end">
         <StatusPill item={item} />
       </Animated.View>
