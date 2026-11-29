@@ -8,6 +8,7 @@ import { Pressable } from '@/components/pressable';
 import { Segmented } from '@/components/segmented';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/features/auth/auth-context';
+import { useSharedStore } from '@/features/shared/store';
 import { TabHeader } from '@/features/trip/components/brand-header';
 import { Avatar } from '@/features/trip/components/chips';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
@@ -48,6 +49,7 @@ export default function FamilyScreen() {
 
   const doSignOut = async () => {
     await signOut();
+    useSharedStore.getState().reset();
     reset();
   };
 
@@ -55,6 +57,7 @@ export default function FamilyScreen() {
     setError(null);
     try {
       await deleteAccount(pw);
+      useSharedStore.getState().reset();
       reset();
     } catch {
       setError('That password didn’t work, so your account is still here.');
@@ -175,6 +178,30 @@ export default function FamilyScreen() {
               <Segmented values={KINDS} labels={['Adult', 'Child', 'Baby']} value={newKind} onChange={setNewKind} />
               <PaperButton tone="sage" label="Add with a starter list" busy={adding} disabled={!newName.trim()} onPress={submitTraveler} />
             </View>
+          </Panel>
+        </View>
+
+        <View className="gap-2">
+          <Text className="font-serif text-[20px] text-foreground">Travel Companions</Text>
+          <Text className="-mt-1 text-[13px] text-muted">Plan with friends or another family. They see only what you share, never your packing lists or documents.</Text>
+          <Panel className="py-1">
+            {[
+              { label: 'Shared plan', hint: 'Itinerary, group gear and food', sf: 'map', ion: 'map-outline', go: () => router.push({ pathname: '/shared/[id]', params: { id: trip.id } }) },
+              { label: 'Share with Travel Companions', hint: 'Choose what to share and send an invite', sf: 'person.badge.plus', ion: 'person-add-outline', go: () => router.push('/share-trip') },
+              { label: 'Manage sharing', hint: 'Who has access, invites, what they see', sf: 'slider.horizontal.3', ion: 'options-outline', go: () => router.push('/manage-sharing') },
+              { label: 'Join another family’s trip', hint: 'Enter an invite code you received', sf: 'ticket', ion: 'ticket-outline', go: () => router.push('/companion') },
+            ].map((r, n) => (
+              <Pressable key={r.label} onPress={r.go} accessibilityRole="button" className={n ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
+                <View className="size-8 items-center justify-center rounded-full bg-dusty">
+                  <Icon sf={r.sf} ion={r.ion} size={15} color={Palette.dustyInk} />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[15px] text-foreground">{r.label}</Text>
+                  <Text className="text-xs text-muted" numberOfLines={1}>{r.hint}</Text>
+                </View>
+                <Icon sf="chevron.right" ion="chevron-forward" size={12} color={Palette.muted} />
+              </Pressable>
+            ))}
           </Panel>
         </View>
 

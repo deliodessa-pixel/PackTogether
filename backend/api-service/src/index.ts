@@ -7,6 +7,7 @@ import type { HonoEnv } from './env'
 import { healthRoutes } from './routes/health'
 import { meRoutes } from './routes/me'
 import { tripRoutes } from './routes/trips'
+import { sharedRoutes } from './routes/shared'
 
 const app = new Hono<HonoEnv>()
 app.use('*', loggerMiddleware)
@@ -16,6 +17,7 @@ app.onError(errorHandler)
 app.route('/', healthRoutes)
 app.route('/', meRoutes)
 app.route('/', tripRoutes)
+app.route('/', sharedRoutes)
 
 const handler = { fetch: app.fetch }
 

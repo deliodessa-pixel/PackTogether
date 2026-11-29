@@ -48,7 +48,7 @@ export default function AssignSheet() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={24} contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-4">
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-4">
         <View className="gap-1">
           <Text className="font-serif text-[24px] text-foreground">{meMode ? 'Which one is you?' : 'Who’s handling it?'}</Text>
           <Text className="text-[14px] text-muted">

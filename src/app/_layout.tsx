@@ -2,7 +2,9 @@ import '@/global.css';
 
 import { Lora_500Medium, Lora_600SemiBold, Lora_700Bold, useFonts } from '@expo-google-fonts/lora';
 import Constants from 'expo-constants';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { useEffect } from 'react';
 import { HeroUINativeProvider } from 'heroui-native';
 import { ActivityIndicator, Appearance, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -13,6 +15,7 @@ import { Newly } from '@newly/sdk-react-native';
 import { ThemeSwitchHost } from '@/components/theme-switch-host';
 import { Palette } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/features/auth/auth-context';
+import { pendingInvite, useSharedStore } from '@/features/shared/store';
 import { useTripSync } from '@/features/trip/hooks/use-trip-sync';
 import { useTripStore } from '@/features/trip/store/trip-store';
 import { hideExpoDeveloperUi } from '@/lib/dev-menu';
@@ -88,6 +91,27 @@ function Gate() {
   const trip = useTripStore((s) => s.data);
   const checked = useTripStore((s) => s.checked);
   useTripSync(!!user);
+  const url = Linking.useURL();
+
+  // An invite link opened while signed out is kept until they sign in or sign up.
+  useEffect(() => {
+    if (!url) return;
+    const { path, queryParams } = Linking.parse(url);
+    const code = typeof queryParams?.code === 'string' ? queryParams.code : '';
+    if (path?.replace(/^\/+/, '') === 'companion' && code && !user) pendingInvite.set(code);
+  }, [url, user]);
+
+  // Nothing shared survives a sign-out; after sign-in, finish a pending invite.
+  const ready = !loading && !(user && !trip && !checked);
+  useEffect(() => {
+    if (!user) {
+      useSharedStore.getState().reset();
+      return;
+    }
+    if (!ready) return;
+    const code = pendingInvite.get();
+    if (code) setTimeout(() => router.push({ pathname: '/companion', params: { code } }), 300);
+  }, [user, ready]);
 
   if (loading || (user && !trip && !checked)) return <Splash />;
 
@@ -109,6 +133,12 @@ function Gate() {
         <Stack.Screen name="import-list" options={{ presentation: 'modal' }} />
         <Stack.Screen name="export-list" options={{ presentation: 'modal' }} />
         <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="share-trip" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="manage-sharing" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user}>
+        <Stack.Screen name="companion" />
+        <Stack.Screen name="shared/[id]" />
       </Stack.Protected>
     </Stack>
   );

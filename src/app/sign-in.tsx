@@ -46,7 +46,7 @@ export default function SignInScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="pb-safe-offset-4">
+      <KeyboardAwareScrollView bottomOffset={110} keyboardShouldPersistTaps="handled" contentContainerClassName="pb-safe-offset-4">
         <View className="pt-safe-offset-6 items-center">
           <BrandLockup />
         </View>
@@ -66,7 +66,7 @@ export default function SignInScreen() {
             }}
           />
           <View className="gap-3">
-            {mode === 'up' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Anna" autoComplete="given-name" textContentType="givenName" /> : null}
+            {mode === 'up' ? <Field label="Your name" value={name} onChangeText={setName} placeholder="Anna" autoComplete="given-name" autoCorrect={false} textContentType="givenName" /> : null}
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="anna@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
             <Field
               label="Password"

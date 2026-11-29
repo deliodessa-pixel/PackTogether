@@ -38,7 +38,7 @@ export default function EditTripSheet() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-5">
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-5">
         <Text className="font-serif text-[24px] text-foreground">Trip details</Text>
         <Field label="Trip name" value={name} onChangeText={setName} />
         <View className="flex-row gap-3">

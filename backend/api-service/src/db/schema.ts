@@ -116,3 +116,79 @@ export const activity = apiSchema.table('activity', {
   kind: text('kind').notNull().default('check'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('activity_trip_idx').on(t.trip_id, t.created_at) }));
+
+// ---- Selective Sharing (Travel Companions) ----
+// Companions are kept apart from trip_members on purpose: every /trips/:id/* route checks
+// trip_members, so a companion can never reach the family's private bundle through it.
+
+/** A limited-access invitation. Only a SHA-256 hash of the code is stored. */
+export const shareInvites = apiSchema.table('share_invites', {
+  id: text('id').primaryKey(),
+  trip_id: text('trip_id').notNull(),
+  token_hash: text('token_hash').notNull(),
+  // Who it is for ("The Cohens") and how the host family is named to them.
+  label: text('label').notNull().default(''),
+  host_label: text('host_label').notNull().default(''),
+  // Subset of ['itinerary', 'equipment', 'food'].
+  sections: jsonb('sections').notNull().default([]),
+  // 'edit' or 'view'.
+  permission: text('permission').notNull().default('edit'),
+  created_by: text('created_by').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  max_uses: integer('max_uses').notNull().default(4),
+  uses: integer('uses').notNull().default(0),
+  revoked_at: timestamp('revoked_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  tokenIdx: uniqueIndex('share_invites_token_idx').on(t.token_hash),
+  tripIdx: index('share_invites_trip_idx').on(t.trip_id),
+}));
+
+/** Someone who accepted a share invite. Their access is exactly `sections` at `permission`. */
+export const tripCompanions = apiSchema.table('trip_companions', {
+  id: text('id').primaryKey(),
+  trip_id: text('trip_id').notNull(),
+  user_id: text('user_id').notNull(),
+  display_name: text('display_name').notNull(),
+  invite_id: text('invite_id').notNull(),
+  sections: jsonb('sections').notNull().default([]),
+  permission: text('permission').notNull().default('edit'),
+  last_seen: timestamp('last_seen', { withTimezone: true }).notNull().defaultNow(),
+  joined_at: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  memberIdx: uniqueIndex('trip_companions_trip_user_idx').on(t.trip_id, t.user_id),
+  userIdx: index('trip_companions_user_idx').on(t.user_id),
+}));
+
+/** The group plan. family_only entries are never sent to companions. */
+export const itineraryEntries = apiSchema.table('itinerary_entries', {
+  id: text('id').primaryKey(),
+  trip_id: text('trip_id').notNull(),
+  title: text('title').notNull(),
+  day: text('day').notNull().default(''),
+  time: text('time').notNull().default(''),
+  place: text('place').notNull().default(''),
+  notes: text('notes').notNull().default(''),
+  family_only: boolean('family_only').notNull().default(false),
+  updated_by: text('updated_by').notNull().default(''),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ tripIdx: index('itinerary_entries_trip_idx').on(t.trip_id) }));
+
+/** Shared equipment and food lists. Separate from the family's private items table. */
+export const sharedItems = apiSchema.table('shared_items', {
+  id: text('id').primaryKey(),
+  trip_id: text('trip_id').notNull(),
+  // 'equipment' or 'food'
+  section: text('section').notNull(),
+  name: text('name').notNull(),
+  qty: integer('qty').notNull().default(1),
+  notes: text('notes').notNull().default(''),
+  // A person or a family, as free text ("Dima", "The Cohens"). Empty = nobody yet.
+  responsible: text('responsible').notNull().default(''),
+  packed: boolean('packed').notNull().default(false),
+  shopping: text('shopping').notNull().default('none'),
+  updated_by: text('updated_by').notNull().default(''),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ tripIdx: index('shared_items_trip_idx').on(t.trip_id, t.section) }));

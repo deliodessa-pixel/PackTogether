@@ -177,7 +177,7 @@ export default function ImportScreen() {
   if (!rows) {
     return (
       <View className="flex-1 bg-background">
-        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-5">
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-5">
           {header}
           <Text className="text-[15px] text-muted">
             Paste a list from Notes, WhatsApp or anywhere, or choose a TXT, CSV or Markdown file. English, Russian and Hebrew all work. You’ll check everything before it’s added.
@@ -214,7 +214,7 @@ export default function ImportScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-4">
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-4">
         {header}
         <Text className="text-[15px] text-muted">
           Found {rows.length} item{rows.length === 1 ? '' : 's'}. Fix names, categories and status, untick anything you don’t want.

@@ -1,3 +1,4 @@
 - [App purpose](app-purpose.md): PackTogether = shared group-trip packing list, each person signs in and claims items
 - [Family languages](family-languages.md): lists are RU/EN/HE (RTL), Android needed too
 - [Upgrade phases](upgrade-phases.md): 5-phase family-first plan, Phase 1 done; rules (no data reset, no rebrand w/o approval)
+- [Selective sharing](selective-sharing.md): Travel Companions design, owner-only management, privacy test script

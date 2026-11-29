@@ -26,6 +26,7 @@ export interface Variables {
   email?: string
   requestId: string
   memberName?: string
+  sharedAccess?: unknown
 }
 
 export type HonoEnv = { Bindings: Bindings; Variables: Variables }

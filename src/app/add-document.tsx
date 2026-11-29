@@ -83,7 +83,7 @@ export default function AddDocumentSheet() {
 
   return (
     <View className="flex-1 bg-background">
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-5">
+      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-5">
         <Text className="font-serif text-[24px] text-foreground">Add a document</Text>
         <View className="flex-row flex-wrap gap-2">
           {KINDS.map((k) => (

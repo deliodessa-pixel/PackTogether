@@ -4,6 +4,7 @@ import type { HonoEnv } from '../env'
 import { authMiddleware } from '../middleware/auth'
 import { createDb, schema, type DB } from '../db/client'
 import { Storage } from '../platform/storage'
+import { noteFailedAttempt, sharingAdmin, tooManyAttempts } from './shared'
 
 const { trips, tripMembers, travelers, items, documents, activity } = schema
 
@@ -188,9 +189,13 @@ tripRoutes.post('/trips/join', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const userId = c.get('userId')
   const body = await c.req.json<Record<string, unknown>>()
+  if (await tooManyAttempts(db, 'join', userId)) return c.json({ error: 'Too many tries. Wait an hour and try the code again.' }, 429)
   const code = clean(body.code, 12).toUpperCase()
-  const [trip] = await db.select().from(trips).where(eq(trips.invite_code, code)).limit(1)
-  if (!trip) return c.json({ error: 'No trip has that code. Check it with whoever invited you.' }, 404)
+  const [trip] = code ? await db.select().from(trips).where(eq(trips.invite_code, code)).limit(1) : []
+  if (!trip) {
+    await noteFailedAttempt(db, 'join', userId)
+    return c.json({ error: 'No trip has that code. Check it with whoever invited you.' }, 404)
+  }
   const name = clean(body.displayName, 40) || 'Traveler'
   if (!(await membership(db, trip.id, userId))) {
     await db.insert(tripMembers).values({ trip_id: trip.id, user_id: userId, display_name: name })
@@ -207,6 +212,9 @@ tripRoutes.use('/trips/:id/*', async (c, next) => {
   c.set('memberName', m.display_name)
   await next()
 })
+
+// Who the trip is shared with outside the family (owner manages; any member can look).
+tripRoutes.route('/trips/:id/sharing', sharingAdmin)
 
 tripRoutes.get('/trips/:id/state', async (c) => {
   const db = createDb(c.env.DATABASE_URL)

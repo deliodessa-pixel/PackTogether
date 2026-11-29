@@ -90,7 +90,7 @@ export default function ExportScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <ScrollView contentContainerClassName="px-5 pt-6 pb-safe-offset-4 gap-5" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="px-5 pt-6 android:pt-safe-offset-4 pb-safe-offset-4 gap-5" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text className="font-serif text-[26px] text-foreground">Export list</Text>
           <Pressable onPress={() => router.back()} accessibilityLabel="Close" hitSlop={8} className="size-9 items-center justify-center rounded-full bg-surface-secondary">

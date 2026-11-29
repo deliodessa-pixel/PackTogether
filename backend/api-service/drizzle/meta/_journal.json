@@ -43,6 +43,13 @@
       "when": 1795968153489,
       "tag": "0005_clumsy_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795969273163,
+      "tag": "0006_fine_mad_thinker",
+      "breakpoints": true
     }
   ]
 }
