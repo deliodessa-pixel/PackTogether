@@ -1,0 +1,44 @@
+# Newly tooling replaces the placeholders in this file before deploy.
+# All outbound fetch() calls are filtered by Newly's managed egress layer.
+name = "newly-api-service"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[r2_buckets]]
+binding = "R2_BLOBS"
+bucket_name = "REPLACE_BLOBS"
+
+[[r2_buckets]]
+binding = "R2_STORAGE"
+bucket_name = "REPLACE_STORAGE"
+
+[[r2_buckets]]
+binding = "R2_PUBLIC"
+bucket_name = "REPLACE_PUBLIC"
+
+[vars]
+NEWLY_ENV = "dev"
+NEWLY_PROJECT_ID = "REPLACE_NEWLY_PROJECT_ID"
+LOG_LEVEL = "info"
+# Per-env Uptrace OTLP/HTTP endpoint; deploy.sh substitutes REPLACE_UPTRACE_OTLP_URL
+# from $UPTRACE_OTLP_URL in the sandbox env (set on modal-backend's all-secrets).
+# UPTRACE_DSN is a Worker Secret, PUT'd after wrangler deploy — see the secrets
+# allowlist in deploy.sh.
+UPTRACE_OTLP_URL = "REPLACE_UPTRACE_OTLP_URL"
+
+[observability]
+enabled = true
+# head_sampling_rate is intentionally omitted so it defaults to 1.0 (100%).
+# Per-tenant overrides land at deploy time via a PATCH /scripts/{name}/settings
+# from deploy.sh once the dial-it-down dashboard exists (spec: 2026-06-28-cf-
+# native-observability.md, Phase 3). Keep this in sync with auth-service.
+
+# Workers runtime auto-emits OTel-compliant spans for every fetch (in + out),
+# Neon HTTP and R2 — no code
+# changes required. Spans land in the same Workers Observability store as
+# logs and are queried via the same telemetry/query endpoint with
+# view='traces'. See spec for the per-binding attribute catalogue Cloudflare
+# documents.
+[observability.traces]
+enabled = true

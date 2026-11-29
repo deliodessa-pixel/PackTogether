@@ -9,19 +9,40 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#3B3129',
+    background: '#F6EEE2',
+    backgroundElement: '#F1E6D6',
+    backgroundSelected: '#EADCC8',
+    textSecondary: '#7D6F62',
   },
+  // PackTogether stays on cream paper in both modes: the painted art needs it.
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#3B3129',
+    background: '#F6EEE2',
+    backgroundElement: '#F1E6D6',
+    backgroundSelected: '#EADCC8',
+    textSecondary: '#7D6F62',
   },
+} as const;
+
+/** Raw colours for native props that take no className (SVG strokes, symbol tints). */
+export const Palette = {
+  ink: '#3B3129',
+  muted: '#7D6F62',
+  paper: '#F6EEE2',
+  card: '#FBF6EE',
+  linen: '#F1E6D6',
+  forest: '#5E7A4F',
+  sage: '#DCE4CC',
+  sageInk: '#4C6540',
+  terracotta: '#C8694A',
+  peach: '#F7DCCB',
+  peachInk: '#9A4529',
+  pending: '#ECE4D8',
+  border: '#E6D9C7',
+  white: '#FFFDF8',
+  online: '#7FA36B',
+  alert: '#D2553A',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

@@ -19,29 +19,83 @@
  * design/DESIGN.md for the identity this encodes.
  * ════════════════════════════════════════════════════════════════════════════ */
 
-/* @newly:tokens:start — the lock_design step and the refine path rewrite EVERYTHING
- * between these markers. Hand-edits here are allowed but will be replaced on refine. */
-
-/* Brand accent (primary action color), per color scheme. OKLCH like HeroUI.
- * The scaffold default is Newly pink (the app icon's magenta) so the Welcome
- * screen is on-brand out of the box; lock_design replaces it with the app's own. */
+/* @newly:tokens:start — PackTogether: watercolor winter Prague, cream paper, forest & terracotta. */
 @layer theme {
   :root {
     @variant light {
-      --accent: oklch(0.66 0.26 325);
-      --accent-foreground: oklch(0.99 0 0);
+      --background: #F6EEE2;
+      --foreground: #3B3129;
+      --surface: #FBF6EE;
+      --surface-foreground: #3B3129;
+      --surface-secondary: #F1E6D6;
+      --surface-secondary-foreground: #3B3129;
+      --surface-tertiary: #EADCC8;
+      --surface-tertiary-foreground: #3B3129;
+      --overlay: #FBF6EE;
+      --overlay-foreground: #3B3129;
+      --muted: #7D6F62;
+      --default: #EFE4D3;
+      --default-foreground: #3B3129;
+      --accent: #5E7A4F;
+      --accent-foreground: #FFFDF8;
+      --field-background: #FFFCF6;
+      --field-foreground: #3B3129;
+      --field-placeholder: #A39484;
+      --field-border: #E4D6C3;
+      --success: #5E7A4F;
+      --success-foreground: #FFFDF8;
+      --danger: #B9553A;
+      --danger-foreground: #FFFDF8;
+      --border: #E6D9C7;
+      --separator: #E9DECF;
+      --segment: #FBF6EE;
+      --segment-foreground: #3B3129;
     }
     @variant dark {
-      --accent: oklch(0.72 0.22 325);
-      --accent-foreground: oklch(0.16 0 0);
+      --background: #F6EEE2;
+      --foreground: #3B3129;
+      --surface: #FBF6EE;
+      --surface-foreground: #3B3129;
+      --surface-secondary: #F1E6D6;
+      --surface-secondary-foreground: #3B3129;
+      --surface-tertiary: #EADCC8;
+      --surface-tertiary-foreground: #3B3129;
+      --overlay: #FBF6EE;
+      --overlay-foreground: #3B3129;
+      --muted: #7D6F62;
+      --default: #EFE4D3;
+      --default-foreground: #3B3129;
+      --accent: #5E7A4F;
+      --accent-foreground: #FFFDF8;
+      --field-background: #FFFCF6;
+      --field-foreground: #3B3129;
+      --field-placeholder: #A39484;
+      --field-border: #E4D6C3;
+      --success: #5E7A4F;
+      --success-foreground: #FFFDF8;
+      --danger: #B9553A;
+      --danger-foreground: #FFFDF8;
+      --border: #E6D9C7;
+      --separator: #E9DECF;
+      --segment: #FBF6EE;
+      --segment-foreground: #3B3129;
     }
   }
 }
 
-/* Base corner radius — the DENSITY dial's lever. Every rounded-* utility derives
- * from this (HeroUI: --radius-2xl = --radius * 2, etc.). Larger = softer/cozier. */
 @theme {
-  --radius: 0.75rem;
+  --radius: 0.875rem;
+  /* Named subject colors beyond HeroUI's set */
+  --color-sage: #DCE4CC;
+  --color-sage-ink: #4C6540;
+  --color-terracotta: #C8694A;
+  --color-peach: #F7DCCB;
+  --color-peach-ink: #9A4529;
+  --color-blush: #F4DDD3;
+  --color-pending: #ECE4D8;
+  --font-serif: 'Lora_700Bold';
+  --font-serif-semi: 'Lora_600SemiBold';
+  --font-serif-med: 'Lora_500Medium';
 }
 /* @newly:tokens:end */
 
@@ -53,5 +107,4 @@
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
 }

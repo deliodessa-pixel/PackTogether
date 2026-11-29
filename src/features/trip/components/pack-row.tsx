@@ -1,0 +1,91 @@
+import { useEffect, useRef } from 'react';
+import { Pressable as RNPressable, Text, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { Presets } from 'react-native-pulsar';
+
+import { Icon } from '@/components/icon';
+import { Palette } from '@/constants/theme';
+import { confirmDelete } from '@/lib/confirm';
+import { fadeIn, springs, timing } from '@/lib/motion';
+import { useTripStore } from '../store/trip-store';
+import type { Item } from '../types';
+import { StatusPill } from './status-pill';
+
+/**
+ * The signature moment, the pack tick: the box presses in, refills forest with a springy
+ * check, the pill crossfades to "Packed ✓" and a success haptic lands.
+ */
+export function PackRow({ item, showOwner }: { item: Item; showOwner?: string }) {
+  const setItemStatus = useTripStore((s) => s.setItemStatus);
+  const deleteItem = useTripStore((s) => s.deleteItem);
+  const packed = item.status === 'packed';
+
+  const fill = useSharedValue(packed ? 1 : 0);
+  const scale = useSharedValue(1);
+  const check = useSharedValue(packed ? 1 : 0);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    fill.set(withTiming(packed ? 1 : 0, timing.enter));
+    check.set(packed ? withSpring(1, springs.settle) : withTiming(0, timing.exit));
+  }, [packed, fill, check]);
+
+  const boxStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+    backgroundColor: interpolateColor(fill.get(), [0, 1], [Palette.card, Palette.forest]),
+    borderColor: interpolateColor(fill.get(), [0, 1], ['#CDBFAE', Palette.forest]),
+  }));
+  const checkStyle = useAnimatedStyle(() => ({
+    opacity: check.get(),
+    transform: [{ scale: 0.4 + check.get() * 0.6 }],
+  }));
+
+  const toggle = () => {
+    const next = packed ? 'not_ready' : 'packed';
+    scale.set(withSequence(withTiming(0.82, timing.exit), withSpring(1, springs.settle)));
+    if (next === 'packed') Presets.System.notificationSuccess();
+    else Presets.System.selection();
+    setItemStatus(item, next);
+  };
+
+  return (
+    <RNPressable
+      onLongPress={() =>
+        confirmDelete({ title: `Remove ${item.name}?`, message: 'It disappears from everyone’s list.', confirmLabel: 'Remove', onConfirm: () => deleteItem(item.id) })
+      }
+      onPress={toggle}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: packed }}
+      accessibilityLabel={item.name}
+      className="flex-row items-center gap-3 py-3">
+      <Animated.View style={[{ width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' }, boxStyle]}>
+        <Animated.View style={checkStyle}>
+          <Icon sf="checkmark" ion="checkmark" size={14} color={Palette.white} />
+        </Animated.View>
+      </Animated.View>
+      <View className="flex-1">
+        <Text className="text-[15px] text-foreground" numberOfLines={1}>
+          {item.name}
+        </Text>
+        {showOwner ? <Text className="text-xs text-muted">{showOwner}</Text> : null}
+      </View>
+      <Text className="text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+        ×{item.qty}
+      </Text>
+      <Animated.View key={item.status} entering={fadeIn} className="w-[104px] items-end">
+        <StatusPill status={item.status} />
+      </Animated.View>
+    </RNPressable>
+  );
+}

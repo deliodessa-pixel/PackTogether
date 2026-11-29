@@ -14,11 +14,20 @@ export default function AppTabs() {
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="home" href="/" asChild>
+          <TabTrigger name="index" href="/" asChild>
             <TabButton>Home</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+          <TabTrigger name="packing" href="/packing" asChild>
+            <TabButton>Packing</TabButton>
+          </TabTrigger>
+          <TabTrigger name="shopping" href="/shopping" asChild>
+            <TabButton>Shopping</TabButton>
+          </TabTrigger>
+          <TabTrigger name="wallet" href="/wallet" asChild>
+            <TabButton>Wallet</TabButton>
+          </TabTrigger>
+          <TabTrigger name="family" href="/family" asChild>
+            <TabButton>Family</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -41,8 +50,8 @@ export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps
 
 export function CustomTabList(props: TabListProps) {
   return (
-    <View {...props} className="absolute w-full flex-row items-center justify-center p-4">
-      <View className="w-full max-w-3xl flex-row items-center gap-2 rounded-2xl bg-surface px-5 py-2">
+    <View {...props} className="absolute bottom-0 w-full flex-row items-center justify-center p-4">
+      <View className="w-full max-w-3xl flex-row items-center gap-2 rounded-2xl bg-surface border border-border px-3 py-2 justify-between">
         {props.children}
       </View>
     </View>

@@ -1,14 +1,20 @@
 import '@/global.css';
 
+import { Lora_500Medium, Lora_600SemiBold, Lora_700Bold, useFonts } from '@expo-google-fonts/lora';
 import Constants from 'expo-constants';
-import { DarkTheme, DefaultTheme, Slot, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { HeroUINativeProvider } from 'heroui-native';
-import { useColorScheme } from 'react-native';
+import { ActivityIndicator, Appearance, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { Uniwind } from 'uniwind';
 import { Newly } from '@newly/sdk-react-native';
 
 import { ThemeSwitchHost } from '@/components/theme-switch-host';
+import { Palette } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/features/auth/auth-context';
+import { useTripSync } from '@/features/trip/hooks/use-trip-sync';
+import { useTripStore } from '@/features/trip/store/trip-store';
 import { hideExpoDeveloperUi } from '@/lib/dev-menu';
 import generatedAnalytics from '@/lib/newly-analytics.json';
 
@@ -50,9 +56,6 @@ const newlyIngestKey = typeof analytics.ingestKey === 'string' ? analytics.inges
 const newlyApiUrl = typeof analytics.apiUrl === 'string' ? analytics.apiUrl : '';
 const newlyAnalyticsSampling = typeof analytics.sampling === 'number' ? analytics.sampling : undefined;
 
-// Expo's floating gear and developer menu belong to whoever is debugging Expo, not to
-// the person looking at their own app. See src/lib/dev-menu.ts for why this is JS and
-// not an app.json plugin option.
 hideExpoDeveloperUi();
 
 if (analytics.enabled !== false && newlyIngestKey && newlyApiUrl) {
@@ -63,31 +66,59 @@ if (analytics.enabled !== false && newlyIngestKey && newlyApiUrl) {
   });
 }
 
-// Color scheme is driven by app.json `userInterfaceStyle` (automatic / light / dark) —
-// set by the design system at lock time. Uniwind follows the system color scheme by
-// default (adaptive themes), so the HeroUI/Uniwind design tokens switch light/dark on
-// their own; we only mirror it into React Navigation's theme here.
-//
-// KeyboardProvider (react-native-keyboard-controller) is mounted once at the root so any
-// screen can use KeyboardAwareScrollView / keyboard hooks for proper form handling — this
-// is the keyboard library the design system mandates over RN's KeyboardAvoidingView. It is
-// pre-baked into the scaffold (along with MMKV for persistence and Skia for charts) so the
-// native module set is fixed up front and screen work hot-reloads without a native rebuild.
+// The watercolor art is painted on cream paper, so the app stays light in both system modes.
+if (Platform.OS !== 'web') Appearance.setColorScheme('light');
+Uniwind.setTheme('light');
+
+const navTheme = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: Palette.paper, card: Palette.paper, primary: Palette.forest, text: Palette.ink },
+};
+
+function Splash() {
+  return (
+    <View style={{ flex: 1, backgroundColor: Palette.paper, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator color={Palette.forest} />
+    </View>
+  );
+}
+
+function Gate() {
+  const { user, loading } = useAuth();
+  const trip = useTripStore((s) => s.data);
+  const checked = useTripStore((s) => s.checked);
+  useTripSync(!!user);
+
+  if (loading || (user && !trip && !checked)) return <Splash />;
+
+  const hasTrip = !!user && !!trip;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.paper } }}>
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && !trip}>
+        <Stack.Screen name="setup" />
+      </Stack.Protected>
+      <Stack.Protected guard={hasTrip}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add-item" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="add-document" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.8, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="edit-trip" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7, 1], sheetGrabberVisible: true }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [fontsLoaded] = useFonts({ Lora_500Medium, Lora_600SemiBold, Lora_700Bold });
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <HeroUINativeProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            {/* ThemeSwitchHost is always mounted (zero cost when unused) so any theme
-                toggle switches via useThemeSwitch() and the circular reveal plays. */}
+          <ThemeProvider value={navTheme}>
             <ThemeSwitchHost>
-              {/* The scaffold boots straight into src/app/index.tsx (the Newly welcome
-                  screen), no tab bar. src/components/app-tabs.tsx is the NativeTabs
-                  reference: when the app has tab routes, render <AppTabs /> here
-                  instead of <Slot /> (explore.tsx is its second tab). */}
-              <Slot />
+              <AuthProvider>{fontsLoaded ? <Gate /> : <Splash />}</AuthProvider>
             </ThemeSwitchHost>
           </ThemeProvider>
         </HeroUINativeProvider>

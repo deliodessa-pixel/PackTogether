@@ -1,53 +1,70 @@
-# Design spec (locked)
+# PackTogether: design plan
 
-> This file is the app's locked visual identity. The infer/plan step writes it
-> before the build; the build reads it and may not contradict it; the refine path
-> updates it. Screens are built from the **tokens** (`src/global.css`) and the
-> **HeroUI Native** component library — never improvised per screen.
+The user supplied three mockups and asked us to stick to them ("This is the view, stick to it!").
+This plan follows those mockups, and `.newly/brief.md` lists their screens.
 
-## Identity
+## Ground
+- **Subject:** one family's winter trip (Prague → Windsor Resort, Špindlerův Mlýn → Prague, Dec 3–11, 2026).
+- **Who:** two parents (Anna, Dima) packing for themselves and two kids (Olivia, Dominic), each on their own phone.
+- **Core action:** ticking an item as packed for a person, and seeing the shared ring move.
+- **Moment of use:** evenings in the week before the trip, standing over an open suitcase, phone in one hand.
 
-- **Vibe:** _(e.g. calm, premium, playful, editorial)_ — clean & modern (default)
-- **Mode:** light + dark (system)
-- **Accent:** Newly pink (the scaffold default) — `--accent` in `src/global.css`
-- **Shape:** soft, `--radius: 0.75rem` (cozy)
-- **Type:** system font (SF Pro on iOS, Roboto on Android); no custom display font
+## Directions considered
+1. **Watercolor travel journal (chosen):** cream paper, Lora serif, a winter Prague painting, forest green and terracotta. This is the user's own mockup.
+2. Dark alpine night: deep navy with snow white and SF Rounded. It's moodier, but it isn't what they drew.
+3. Luggage-tag utilitarian: kraft brown with mono labels and tag-shaped cards. Distinctive, but it's cold for a family app.
+Direction 1 wins because it is the user's own mockup.
 
-## Dials
+## Palette (tokens in src/global.css)
+| Name | Hex | Token |
+|---|---|---|
+| Paper | #F6EEE2 | --background |
+| Card cream | #FBF6EE | --surface |
+| Linen | #F1E6D6 | --surface-secondary (tiles, chips) |
+| Forest | #5E7A4F | --accent (selected chips, rings, checks) |
+| Sage | #DCE4CC | --color-sage ("Packed ✓", "In sync") |
+| Terracotta | #C8694A | --color-terracotta (cart, logo), peach #F7DCCB for "Need to buy" |
+| Ink | #3B3129 | --foreground |
 
-See `design/dials.json`. These three dials set the overall feel:
+The app stays light in both system modes, because the painted art sits on cream paper.
 
-- **variance** — `low | medium | high`: how much screens may differ from one
-  another. `low` = strong consistency (every screen shares the same rhythm and
-  components); `high` = each screen can have a distinct hero treatment.
-- **motion** — `calm | standard | lively`: animation intensity. `calm` =
-  minimal, quick fades; `lively` = springy transitions, playful micro-interactions.
-- **density** — `compact | cozy | spacious`: spacing + radius rhythm. Drives the
-  base `--radius` and the default padding/gap scale used across screens.
+## Type
+Lora Bold/SemiBold for display (brand, trip title, section titles, tile names). SF Pro for body
+text, counts and pills. Large numerals in the rings.
 
-Defaults: variance `low`, motion `standard`, density `cozy`.
+## Imagery
+Generated watercolor art in one style, painted on cream paper: a winter Prague panorama (hero), Prague old town (hotel
+thumb), the Windsor chalet at dusk, a suitcase with a heart (logo) and a passport with tickets (Wallet).
+
+## Shell
+```
+┌──────────────────────────────┐
+│ bell   [suitcase] PackTogether   gear │  ← painted panorama behind the header, scrolls away
+│        Our Shared Travel Organizer     │
+│  ~~~ watercolor Prague ~~~             │
+│  …screen content on cream…             │
+├──────────────────────────────┤
+│ Home  Packing  Shopping  Wallet  Family│  ← native Liquid Glass tab bar, forest tint
+└──────────────────────────────┘
+```
+There are five tabs because the user's mockup has five.
 
 ## Screens
+Home: the panorama, the trip title with its pencil, three itinerary chips, the Packing Progress ring card, the peach "Still missing"
+card, a row of four tiles, a Travel Wallet preview list and the sync card.
+Packing: a compact trip card with a ring, "Packing List" with an "All people ▾" filter, person chips, category tiles,
+the "Anna – Clothes 8 / 10 packed" list with pills, "Show all", then Documents & Bookings.
+Shopping: the need-to-buy list grouped by person, with "Mark bought" and an add field.
+Travel Wallet: a title with the passport art, filter chips, document cards with PDF rows and "+ Add document".
+Family: the collaborators with online dots and Invite (the trip code), the traveler list, Recent Activity, and the account.
 
-> The infer/plan step lists the screens to build here (one bullet each, with the
-> key sections per screen). The build implements exactly these.
->
-> The scaffold boots into `src/app/index.tsx`, the Newly welcome screen (tap the
-> icon, it rains icons). It is the brand placeholder the build REPLACES, never a
-> pattern to extend. The welcome screen's modules are the vendored npm package
-> `@newly/welcome` (`node_modules/@newly/welcome`); the build must NOT edit or
-> delete that package — it replaces the screen by rewriting `src/app/index.tsx`
-> and dropping the `@newly/welcome` import. `explore.tsx` stays as the reference
-> screen for Section / Card / ListRow / Segmented / confirmDelete. Replace this
-> list with the app's real screens.
+First screen considered two ways: (a) the ring card first, then the art; (b) the art first (kept, as the mockup has it).
 
-- Welcome (placeholder — replaced by the build)
-- Explore (reference screen; not in the tab bar until the app has tabs)
+## Signature moment
+**The pack tick.** Tapping an item's box makes it press in and refill in forest green with a springy check. The
+row's pill crossfades from "Not ready" to "Packed ✓", a success haptic plays and the section count
+ticks. When a person's category reaches every item packed, a sage "All packed!" ribbon slides in once
+with a success haptic.
 
-## Anti-slop reminders
-
-- Tokens only — no raw hex, no magic spacing numbers in components.
-- HeroUI Native components + Uniwind `className`; StyleSheet only for native-only
-  surfaces (NativeTabs, `@expo/ui`, glass).
-- Native feel: system font, 44pt touch targets, SF Symbols (not emoji) for icons,
-  haptics on key actions, respect safe areas.
+## Unmistakable
+It looks like a family's painted travel journal for one winter in Prague, not a to-do app.
