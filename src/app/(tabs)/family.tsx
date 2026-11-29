@@ -11,6 +11,7 @@ import { TabHeader } from '@/features/trip/components/brand-header';
 import { Avatar } from '@/features/trip/components/chips';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 import { Panel } from '@/features/trip/components/panel';
+import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import { useTripStore } from '@/features/trip/store/trip-store';
 import type { TravelerKind } from '@/features/trip/types';
@@ -92,9 +93,9 @@ export default function FamilyScreen() {
         <Panel className="gap-4">
           <View className="flex-row flex-wrap gap-4">
             {members.map((m, i) => (
-              <View key={m.userId} className="items-center gap-1 w-[64px]">
+              <View key={m.userId} className="items-center gap-1 w-[84px]">
                 <Avatar name={m.name} index={i} online={m.userId === me || isOnline(m.lastSeen)} size={52} />
-                <Text className="text-[13px] text-foreground text-center" numberOfLines={1}>
+                <Text className="text-[13px] text-foreground text-center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {m.name}{m.userId === me ? ' (You)' : ''}
                 </Text>
               </View>
@@ -189,6 +190,7 @@ export default function FamilyScreen() {
           </Panel>
         </View>
       </ScrollView>
+      <StatusScrim />
     </View>
   );
 }

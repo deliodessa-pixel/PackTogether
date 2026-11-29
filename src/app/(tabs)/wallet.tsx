@@ -9,6 +9,7 @@ import { Chip } from '@/features/trip/components/chips';
 import { DocCard } from '@/features/trip/components/doc-card';
 import { PaperButton } from '@/features/trip/components/form';
 import { Panel } from '@/features/trip/components/panel';
+import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import type { DocKind } from '@/features/trip/types';
 import { DOC_FILTERS } from '@/features/trip/utils';
@@ -56,6 +57,7 @@ export default function WalletScreen() {
 
         <PaperButton tone="sage" label="Add document" icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} />
       </ScrollView>
+      <StatusScrim />
     </View>
   );
 }

@@ -9,6 +9,7 @@ import { Palette } from '@/constants/theme';
 import { TabHeader } from '@/features/trip/components/brand-header';
 import { PaperButton } from '@/features/trip/components/form';
 import { Panel } from '@/features/trip/components/panel';
+import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import { useTripStore } from '@/features/trip/store/trip-store';
 import type { Item } from '@/features/trip/types';
@@ -100,6 +101,7 @@ export default function ShoppingScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <StatusScrim />
     </View>
   );
 }

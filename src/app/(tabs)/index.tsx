@@ -11,6 +11,7 @@ import { PaperButton } from '@/features/trip/components/form';
 import { Panel } from '@/features/trip/components/panel';
 import { ProgressRing } from '@/features/trip/components/progress-ring';
 import { SyncCard } from '@/features/trip/components/sync-card';
+import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import type { Stop } from '@/features/trip/types';
 import { docIcon, formatRange, joinNames, packStats, shortRange, travelerName } from '@/features/trip/utils';
@@ -60,7 +61,6 @@ export default function HomeScreen() {
   const docsTotal = items.filter((i) => i.category === 'documents');
   const docsPct = packStats(docsTotal).pct;
   const here = currentStop(trip.stops);
-  const shortNames = travelers.map((t) => (t.name.length > 5 && travelers.length > 3 ? t.name.slice(0, 3) : t.name));
 
   return (
     <View className="flex-1 bg-background">
@@ -83,7 +83,7 @@ export default function HomeScreen() {
             </View>
             <View className="flex-row items-center gap-1.5">
               <Icon sf="person.2" ion="people-outline" size={15} color={Palette.ink} />
-              <Text className="text-[15px] text-foreground">{joinNames(shortNames)}</Text>
+              <Text className="text-[15px] text-foreground">{joinNames(travelers.map((t) => t.name))}</Text>
             </View>
           </View>
         </View>
@@ -105,12 +105,12 @@ export default function HomeScreen() {
 
         <Pressable onPress={() => router.navigate('/packing')} accessibilityLabel="Packing progress">
           <Panel className="flex-row items-center gap-3">
-            <View className="gap-1.5 w-[84px]">
+            <View className="gap-1.5 w-[74px]">
               <Icon sf="suitcase.fill" ion="briefcase" size={28} color={Palette.sageInk} />
-              <Text className="font-serif text-[18px] leading-tight text-foreground">Packing Progress</Text>
+              <Text className="font-serif text-[16px] leading-tight text-foreground">Packing Progress</Text>
             </View>
-            <ProgressRing pct={stats.pct} size={100} stroke={10} />
-            <View className="flex-1 gap-2.5">
+            <ProgressRing pct={stats.pct} size={88} stroke={9} />
+            <View className="flex-1 gap-2.5 min-w-0">
               <Legend sf="checkmark.circle.fill" ion="checkmark-circle" color={Palette.forest} n={stats.packed} label="Packed" />
               <Legend sf="circle" ion="ellipse-outline" color={Palette.terracotta} n={stats.toPack} label="Still to pack" />
               <Legend sf="cart" ion="cart-outline" color={Palette.terracotta} n={stats.need} label="Need to buy" />
@@ -154,7 +154,7 @@ export default function HomeScreen() {
             </View>
           </Tile>
           <Tile title="Documents" sf="doc.text" ion="document-text-outline" onPress={() => router.navigate('/wallet')}>
-            <Text className="text-center text-xs text-muted">Flights, hotels & confirmations</Text>
+            <Text className="text-center text-xs text-muted">Tickets & bookings</Text>
             <Bar pct={docsPct} />
           </Tile>
         </View>
@@ -192,6 +192,7 @@ export default function HomeScreen() {
 
         <SyncCard />
       </ScrollView>
+      <StatusScrim />
     </View>
   );
 }
@@ -200,7 +201,7 @@ function Legend({ sf, ion, color, n, label }: { sf: string; ion: string; color: 
   return (
     <View className="flex-row items-center gap-2">
       <Icon sf={sf} ion={ion} size={17} color={color} />
-      <Text className="text-[15px] text-foreground" numberOfLines={1}>
+      <Text className="flex-1 text-[14px] text-foreground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         <Text className="font-bold" style={{ fontVariant: ['tabular-nums'] }}>{n}</Text> {label}
       </Text>
     </View>

@@ -15,6 +15,7 @@ import { PaperButton } from '@/features/trip/components/form';
 import { PackRow } from '@/features/trip/components/pack-row';
 import { Panel } from '@/features/trip/components/panel';
 import { ProgressRing } from '@/features/trip/components/progress-ring';
+import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import type { Category } from '@/features/trip/types';
 import { CATEGORIES, formatRange, joinNames, packStats, travelerIcon, travelerName } from '@/features/trip/utils';
@@ -173,6 +174,7 @@ export default function PackingScreen() {
           </View>
         ) : null}
       </ScrollView>
+      <StatusScrim />
     </View>
   );
 }
