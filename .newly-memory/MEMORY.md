@@ -1,0 +1,1 @@
+- [App purpose](app-purpose.md): PackTogether = shared group-trip packing list, each person signs in and claims items
