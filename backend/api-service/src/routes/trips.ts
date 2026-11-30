@@ -6,6 +6,7 @@ import { authMiddleware } from '../middleware/auth'
 import { createDb, schema, type DB } from '../db/client'
 import { Storage } from '../platform/storage'
 import { noteFailedAttempt, sharingAdmin, tooManyAttempts } from './shared'
+import { ageOn, KINDS, STARTERS, starterFor, type Kind, type Starter } from './starter-lists'
 
 const { trips, tripMembers, travelers, items, documents, activity, tripTasks } = schema
 
@@ -121,71 +122,66 @@ tripRoutes.get('/trips/mine', async (c) => {
   return c.json(await bundle(db, rows[0].trip_id, userId))
 })
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const MAX_TRAVELERS = 20
+
+type TravelerInput = { name: string; kind: Kind; age: number | null; birth_date: string | null }
+
+/** One traveler from a body. Old clients send a plain name, which becomes an adult. */
+function readTraveler(v: unknown): TravelerInput | null {
+  if (typeof v === 'string') return clean(v, 30) ? { name: clean(v, 30), kind: 'adult', age: null, birth_date: null } : null
+  if (!v || typeof v !== 'object') return null
+  const b = v as Record<string, unknown>
+  const name = clean(b.name, 30)
+  if (!name) return null
+  return { name, kind: readKind(b.kind), age: readAge(b.age), birth_date: readBirth(b.birthDate) }
+}
+const readKind = (v: unknown): Kind => (KINDS.includes(v as Kind) ? (v as Kind) : 'adult')
+const readAge = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Math.floor(Number(v))
+  return Number.isFinite(n) && n >= 0 && n <= 120 ? n : null
+}
+const readBirth = (v: unknown): string | null => {
+  const s = clean(v, 10)
+  if (!DATE.test(s)) return null
+  const t = Date.parse(s)
+  return Number.isFinite(t) && t <= Date.now() ? s : null
+}
+const readStarter = (b: Record<string, unknown>): Starter =>
+  b.seed === false ? 'empty' : STARTERS.includes(b.starter as Starter) ? (b.starter as Starter) : 'basic'
+
+/** Suggested items for one traveler: never packed, never marked to buy. */
+function starterRows(tripId: string, startDate: string, t: { id: string; kind: string; age: number | null; birth_date: string | null }, starter: Starter) {
+  const age = ageOn(t.birth_date, startDate) ?? t.age
+  return starterFor(starter, readKind(t.kind), age).map(([category, name, qty]) => ({
+    id: uid(), trip_id: tripId, traveler_id: t.id, category, name, qty, packed: false, shopping: 'none', status: legacyStatus(false, 'none'),
+  }))
+}
+
 tripRoutes.post('/trips', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const userId = c.get('userId')
   const body = await c.req.json<Record<string, unknown>>()
   const me = clean(body.displayName, 40) || 'Me'
+  const startDate = clean(body.startDate, 10)
+  const endDate = clean(body.endDate, 10)
+  if (!DATE.test(startDate) || !DATE.test(endDate)) return c.json({ error: 'Add the dates you leave and come back.' }, 400)
+  if (endDate < startDate) return c.json({ error: 'The return date is before the start date.' }, 400)
   const id = uid()
-  await db.insert(trips).values({
-    id,
-    name: clean(body.name) || 'Prague & Windsor',
-    start_date: clean(body.startDate, 10) || '2026-12-03',
-    end_date: clean(body.endDate, 10) || '2026-12-11',
-    stops: [
-      { name: 'Prague', start: '2026-12-03', end: '2026-12-06', icon: 'city' },
-      { name: 'Windsor Resort', start: '2026-12-06', end: '2026-12-08', icon: 'mountain' },
-      { name: 'Prague', start: '2026-12-08', end: '2026-12-10', icon: 'city' },
-    ],
-    invite_code: inviteCode(),
-    created_by: userId,
-  })
+  // A new trip starts blank: no stops, no example bookings, no people we made up.
+  await db.insert(trips).values({ id, name: clean(body.name) || 'Our trip', start_date: startDate, end_date: endDate, stops: [], invite_code: inviteCode(), created_by: userId })
   await db.insert(tripMembers).values({ trip_id: id, user_id: userId, display_name: me })
 
-  const names: { name: string; kind: string }[] = Array.isArray(body.travelers) && body.travelers.length
-    ? (body.travelers as unknown[]).slice(0, 8).map((n, i) => ({ name: clean(n, 30) || `Traveler ${i + 1}`, kind: i >= 2 ? 'child' : 'adult' }))
-    : [{ name: me, kind: 'adult' }, { name: 'Dima', kind: 'adult' }, { name: 'Olivia', kind: 'child' }, { name: 'Dominic', kind: 'baby' }]
-  if (names.length === 4 && names[3]) names[3].kind = 'baby'
-  const people = names.map((p, i) => ({ id: uid(), trip_id: id, name: p.name, kind: p.kind, position: i }))
+  const list = Array.isArray(body.travelers) ? (body.travelers as unknown[]).map(readTraveler).filter((t): t is TravelerInput => !!t).slice(0, MAX_TRAVELERS) : []
+  const people = (list.length ? list : [{ name: me, kind: 'adult' as Kind, age: null, birth_date: null }]).map((p, i) => ({ id: uid(), trip_id: id, position: i, ...p }))
   await db.insert(travelers).values(people)
+  // The person creating the trip is the first traveler unless they said otherwise.
+  await db.update(tripMembers).set({ traveler_id: people[0]!.id }).where(and(eq(tripMembers.trip_id, id), eq(tripMembers.user_id, userId)))
 
-  if (body.seed !== false) {
-    const seed: [number, string, string, number, string][] = []
-    const forAll = (cat: string, list: [string, number, string][], who: number[]) =>
-      who.forEach((p) => list.forEach(([n, q, s]) => seed.push([p, cat, n, q, s])))
-    // First traveler gets the exact list from the mockup.
-    forAll('clothes', [
-      ['Thermal sets (top + leggings)', 2, 'packed'], ['Snow pants (waterproof)', 1, 'need'], ['Sweaters / fleece', 3, 'not_ready'],
-      ['Winter coat', 1, 'packed'], ['Everyday tops', 5, 'not_ready'], ['Wool socks', 6, 'packed'], ['Beanie & scarf', 1, 'packed'],
-      ['Snow boots', 1, 'packed'], ['Pajamas', 2, 'packed'], ['Swimsuit (resort pool)', 1, 'packed'],
-    ], [0])
-    forAll('clothes', [['Thermal sets', 2, 'packed'], ['Winter coat', 1, 'packed'], ['Ski gloves', 1, 'not_ready'], ['Jeans', 2, 'packed'], ['Wool socks', 5, 'not_ready']], [1])
-    forAll('clothes', [['Snowsuit', 1, 'packed'], ['Mittens', 2, 'not_ready'], ['Thermal sets', 3, 'packed'], ['Pool sandals', 1, 'need']], [2])
-    forAll('clothes', [['Snow pants', 1, 'need'], ['Bodysuits', 7, 'packed'], ['Fleece pram suit', 1, 'packed'], ['Hat with ear flaps', 1, 'not_ready']], [3])
-    forAll('toiletries', [['Toothbrush', 1, 'packed'], ['Lip balm', 1, 'not_ready'], ['Moisturiser for cold', 1, 'not_ready']], [0, 1])
-    forAll('toiletries', [['Kids toothpaste', 1, 'packed'], ['Sunscreen (snow)', 1, 'need']], [2])
-    forAll('toiletries', [['Diaper refill', 1, 'need'], ['Wipes', 3, 'packed'], ['Nappy cream', 1, 'packed']], [3])
-    forAll('medicine', [['Painkillers', 1, 'packed'], ['Plasters', 1, 'packed']], [0])
-    forAll('medicine', [['Motion sickness tabs', 1, 'packed']], [1])
-    forAll('medicine', [['Kids fever syrup', 1, 'packed'], ['Thermometer', 1, 'packed']], [2])
-    forAll('medicine', [['Teething gel', 1, 'packed']], [3])
-    forAll('documents', [['Passport', 1, 'packed'], ['EHIC card', 1, 'not_ready']], [0, 1, 2, 3])
-    forAll('clothes', [['Extra gloves', 2, 'need']], [1])
-    const rows = seed
-      .filter(([p]) => people[p])
-      .map(([p, category, name, qty, status]) => {
-        // A starter list is a suggestion: nothing in it counts as packed until someone packs it.
-        const shopping = status === 'need' ? 'need' : 'none'
-        return { id: uid(), trip_id: id, traveler_id: people[p]!.id, category, name, qty, packed: false, shopping, status: legacyStatus(false, shopping) }
-      })
-    if (rows.length) await db.insert(items).values(rows)
-    await db.insert(documents).values([
-      { id: uid(), trip_id: id, kind: 'flight', title: 'Flights', subtitle: 'Dec 3 · Outgoing  |  Dec 10 · Return', lines: ['Outbound: Dec 3, 2026 (evening)', 'Return: Dec 10, 2026 (late)'], placeholder: true },
-      { id: uid(), trip_id: id, kind: 'hotel', title: 'Prague Hotel', subtitle: 'Dec 3 – 6 · Hotel in Prague', lines: ['Dec 3 – 6, 2026 · Prague'], placeholder: true, image: 'prague' },
-      { id: uid(), trip_id: id, kind: 'hotel', title: 'Windsor Resort', subtitle: 'Dec 6 – 8 · Špindlerův Mlýn', lines: ['Dec 6 – 8, 2026 · Špindlerův Mlýn'], placeholder: true, image: 'windsor', starred: true },
-      { id: uid(), trip_id: id, kind: 'insurance', title: 'Travel Insurance', subtitle: 'Travel Insurance – Family (4)', lines: ['Family of 4 · Dec 3 – 11, 2026'], placeholder: true },
-    ])
-  }
+  const starter = readStarter(body)
+  const rows = people.flatMap((p) => starterRows(id, startDate, p, starter))
+  if (rows.length) await db.insert(items).values(rows)
   await log(db, id, me, 'started', 'the trip', 'edit')
   return c.json(await bundle(db, id, userId))
 })
@@ -268,12 +264,65 @@ tripRoutes.post('/trips/:id/travelers', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
   const b = await c.req.json<Record<string, unknown>>()
-  const name = clean(b.name, 30)
-  if (!name) return c.json({ error: 'Give the traveler a name.' }, 400)
-  const kind = ['adult', 'child', 'baby'].includes(String(b.kind)) ? String(b.kind) : 'adult'
+  const t = readTraveler(b)
+  if (!t) return c.json({ error: 'Give the traveler a name.' }, 400)
   const existing = await db.select().from(travelers).where(eq(travelers.trip_id, id))
-  await db.insert(travelers).values({ id: uid(), trip_id: id, name, kind, position: existing.length })
-  await log(db, id, (c.get('memberName') ?? 'Someone'), 'added', name, 'edit')
+  if (existing.length >= MAX_TRAVELERS) return c.json({ error: `A trip can have up to ${MAX_TRAVELERS} travelers.` }, 400)
+  const row = { id: uid(), trip_id: id, position: Math.max(-1, ...existing.map((e) => e.position)) + 1, ...t }
+  await db.insert(travelers).values(row)
+  const starter: Starter = STARTERS.includes(b.starter as Starter) ? (b.starter as Starter) : 'empty'
+  const [trip] = await db.select().from(trips).where(eq(trips.id, id))
+  const rows = starterRows(id, trip?.start_date ?? '', row, starter)
+  if (rows.length) await db.insert(items).values(rows)
+  await log(db, id, (c.get('memberName') ?? 'Someone'), 'added', t.name, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+// Edit a traveler's profile. Only fields that are sent change; null clears age or birth date.
+tripRoutes.patch('/trips/:id/travelers/:travelerId', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const tid = c.req.param('travelerId')
+  const b = await c.req.json<Record<string, unknown>>()
+  const [t] = await db.select().from(travelers).where(and(eq(travelers.id, tid), eq(travelers.trip_id, id)))
+  if (!t) return c.json({ error: 'That person is not on this trip.' }, 404)
+  const patch: Partial<typeof travelers.$inferInsert> = {}
+  if ('name' in b) {
+    const name = clean(b.name, 30)
+    if (!name) return c.json({ error: 'Give the traveler a name.' }, 400)
+    patch.name = name
+  }
+  if ('kind' in b) patch.kind = readKind(b.kind)
+  if ('age' in b) patch.age = readAge(b.age)
+  if ('birthDate' in b) patch.birth_date = readBirth(b.birthDate)
+  if (Object.keys(patch).length) await db.update(travelers).set(patch).where(eq(travelers.id, tid))
+  const starter: Starter = STARTERS.includes(b.starter as Starter) ? (b.starter as Starter) : 'empty'
+  if (starter !== 'empty') {
+    // Adds only what this person doesn't already have on their list.
+    const [trip] = await db.select().from(trips).where(eq(trips.id, id))
+    const have = new Set((await db.select().from(items).where(and(eq(items.trip_id, id), eq(items.traveler_id, tid)))).map((i) => i.name.trim().toLowerCase()))
+    const rows = starterRows(id, trip?.start_date ?? '', { ...t, ...patch }, starter).filter((r) => !have.has(r.name.toLowerCase()))
+    if (rows.length) await db.insert(items).values(rows)
+  }
+  if (Object.keys(patch).length || starter !== 'empty') await log(db, id, (c.get('memberName') ?? 'Someone'), 'updated', patch.name ?? t.name, 'edit')
+  return c.json(await bundle(db, id, c.get('userId')))
+})
+
+// Remove a traveler and their own packing list. Things they were handling go back to "no one yet".
+tripRoutes.delete('/trips/:id/travelers/:travelerId', async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const id = c.req.param('id')
+  const tid = c.req.param('travelerId')
+  const [t] = await db.select().from(travelers).where(and(eq(travelers.id, tid), eq(travelers.trip_id, id)))
+  if (!t) return c.json({ error: 'That person is not on this trip.' }, 404)
+  const count = (await db.select().from(travelers).where(eq(travelers.trip_id, id))).length
+  if (count <= 1) return c.json({ error: 'A trip needs at least one traveler.' }, 400)
+  await db.delete(items).where(and(eq(items.trip_id, id), eq(items.traveler_id, tid)))
+  await db.update(items).set({ responsible_id: null }).where(and(eq(items.trip_id, id), eq(items.responsible_id, tid)))
+  await db.update(tripTasks).set({ responsible_id: null }).where(and(eq(tripTasks.trip_id, id), eq(tripTasks.responsible_id, tid)))
+  await db.update(tripMembers).set({ traveler_id: null }).where(and(eq(tripMembers.trip_id, id), eq(tripMembers.traveler_id, tid)))
+  await db.delete(travelers).where(eq(travelers.id, tid))
+  await log(db, id, (c.get('memberName') ?? 'Someone'), 'removed', t.name, 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
 })
 

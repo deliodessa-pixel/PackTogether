@@ -6,7 +6,8 @@ import { Image } from '@/components/image';
 import { Pressable } from '@/components/pressable';
 import { Palette } from '@/constants/theme';
 
-const hero = require('@/assets/images/hero-prague.jpg');
+const praguePanorama = require('@/assets/images/hero-prague.jpg');
+const travelPanorama = require('@/assets/images/hero-travel.jpg');
 const logo = require('@/assets/images/logo-suitcase.jpg');
 
 /** Logo + "PackTogether" lockup, used in every tab header. */
@@ -31,8 +32,12 @@ function RoundButton({ sf, ion, onPress, dot, label }: { sf: string; ion: string
   );
 }
 
-/** The painted Prague header from the Home mockup: bell, centred brand, gear, then the panorama. */
-export function BrandHeader({ unread }: { unread?: boolean }) {
+/**
+ * Bell, centred brand, gear, then a painted panorama. The Prague painting only shows for a
+ * trip that actually stops in Prague; every other trip gets the place-neutral one.
+ */
+export function BrandHeader({ unread, stopNames = [] }: { unread?: boolean; stopNames?: string[] }) {
+  const hero = stopNames.some((n) => /prague|praha/i.test(n)) ? praguePanorama : travelPanorama;
   return (
     <View className="-mx-5">
       <View className="flex-row items-start justify-between px-5 z-10">

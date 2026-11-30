@@ -21,7 +21,7 @@ export default function EditTripSheet() {
 
   const save = async () => {
     if (!isDate(start) || !isDate(end) || end < start) {
-      setError('Write the dates like 2026-12-03, with the last day after the first.');
+      setError('Write the dates like 2027-07-14, with the last day after the first.');
       return;
     }
     setBusy(true);

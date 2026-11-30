@@ -10,7 +10,7 @@ import { Pressable } from '@/components/pressable';
 import { Palette } from '@/constants/theme';
 import { TabHeader } from '@/features/trip/components/brand-header';
 import { CategoryTile, Chip } from '@/features/trip/components/chips';
-import { BookingCard } from '@/features/trip/components/doc-card';
+import { BookingCard, docImages } from '@/features/trip/components/doc-card';
 import { PaperButton } from '@/features/trip/components/form';
 import { PackRow } from '@/features/trip/components/pack-row';
 import { Panel } from '@/features/trip/components/panel';
@@ -21,7 +21,7 @@ import type { Category } from '@/features/trip/types';
 import { CATEGORIES, formatRange, joinNames, packStats, travelerIcon, travelerName } from '@/features/trip/utils';
 import { fadeIn, reflow, springs, timing } from '@/lib/motion';
 
-const hotel = require('@/assets/images/prague-hotel.jpg');
+const logo = require('@/assets/images/logo-suitcase.jpg');
 
 /** The sage "All packed!" ribbon: springs up, holds, then fades. */
 function Celebration({ show, label }: { show: number; label: string }) {
@@ -92,6 +92,9 @@ export default function PackingScreen() {
   if (!data) return <View className="flex-1 bg-background" />;
   const { trip, documents } = data;
   const starred = documents.find((d) => d.starred) ?? documents.find((d) => d.kind === 'hotel');
+  // The trip's own booking photo when it has one; a new trip shows the suitcase, never someone else's hotel.
+  const pictured = documents.find((d) => d.image && docImages[d.image]);
+  const cover = pictured?.image ? docImages[pictured.image] : logo;
   const shown = expanded ? list : list.slice(0, 5);
   const personLabel = person === 'all' ? 'Everyone' : travelerName(travelers, person);
   const pickedHandler = scope !== 'all' && scope !== 'mine' && scope !== 'unassigned' ? travelerName(travelers, scope) : '';
@@ -105,7 +108,7 @@ export default function PackingScreen() {
         <TabHeader />
 
         <Panel className="flex-row items-center gap-3">
-          <Image source={hotel} className="size-[72px] rounded-full" contentFit="cover" />
+          <Image source={cover} className="size-[72px] rounded-full" contentFit="cover" />
           <View className="flex-1 gap-1">
             <Text className="font-serif text-[22px] text-foreground" numberOfLines={1} adjustsFontSizeToFit>{trip.name}</Text>
             <View className="flex-row items-center gap-1.5">

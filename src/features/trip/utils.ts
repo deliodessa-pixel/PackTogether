@@ -19,7 +19,7 @@ export function formatRange(start: string, end: string, opts: { repeatMonth?: bo
 /** "Dec 3 – 6" */
 export const shortRange = (start: string, end: string) => formatRange(start, end, { repeatMonth: false, year: false });
 
-/** "Anna, Dima, Olivia & Dominic" */
+/** "Anna, Ben, Mia & Leo" */
 export function joinNames(names: string[]) {
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
@@ -94,3 +94,27 @@ export function timeLabel(iso: string) {
 export function isOnline(lastSeen: string) {
   return Date.now() - new Date(lastSeen).getTime() < 2 * 60 * 1000;
 }
+
+/** Whole years on a day (YYYY-MM-DD; today when omitted), from a birth date, else the stored age. */
+export function travelerAge(t: { age?: number | null; birth_date?: string | null }, on?: string): number | null {
+  const b = t.birth_date;
+  if (b && /^\d{4}-\d{2}-\d{2}$/.test(b)) {
+    const ref = on && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : new Date().toISOString().slice(0, 10);
+    const [by, bm, bd] = b.split('-').map(Number) as [number, number, number];
+    const [y, m, d] = ref.split('-').map(Number) as [number, number, number];
+    const age = y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+    if (age >= 0) return age;
+  }
+  return typeof t.age === 'number' ? t.age : null;
+}
+
+const KIND_LABEL: Record<TravelerKind, string> = { adult: 'Adult', child: 'Child', baby: 'Baby' };
+
+/** "Child · 7" or "Adult". */
+export function travelerSummary(t: { kind: TravelerKind; age?: number | null; birth_date?: string | null }, on?: string) {
+  const age = travelerAge(t, on);
+  return age === null ? KIND_LABEL[t.kind] : `${KIND_LABEL[t.kind]} · ${age === 0 ? 'under 1' : age}`;
+}
+
+/** Right-to-left text input style for Hebrew or Arabic, else nothing. */
+export const rtlInput = (s: string) => (isRTL(s) ? ({ writingDirection: 'rtl', textAlign: 'right' } as const) : undefined);

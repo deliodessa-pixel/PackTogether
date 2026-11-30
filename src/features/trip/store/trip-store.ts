@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { apiCall } from '@/lib/api';
 import { type PickedFile, uploadForm } from '../wallet/files';
 import { zustandStorage } from '@/lib/storage';
-import type { Item, ShoppingState, Task, TaskInput, TaskSubtask, TripBundle, TripDocument } from '../types';
+import type { Item, ShoppingState, Task, TaskInput, TaskSubtask, TravelerInput, StarterChoice, TripBundle, TripDocument } from '../types';
 
 export type ImportAdd = { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string };
 export type ImportMerge = { id: string; qty?: number; packed?: boolean; shopping?: ShoppingState; notes?: string };
@@ -17,7 +17,7 @@ type TripState = {
   lastSync: number | null;
   syncError: string | null;
   refresh: () => Promise<void>;
-  createTrip: (body: { name: string; startDate: string; endDate: string; displayName: string; travelers: string[] }) => Promise<void>;
+  createTrip: (body: { name: string; startDate: string; endDate: string; displayName: string; travelers: TravelerInput[]; starter: StarterChoice }) => Promise<void>;
   joinTrip: (code: string, displayName: string) => Promise<void>;
   /** Pack or unpack, and/or change the shopping state. Optimistic. */
   updateItem: (item: Item, patch: { packed?: boolean; shopping?: ShoppingState }) => Promise<void>;
@@ -28,7 +28,10 @@ type TripState = {
   addItem: (body: { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string; responsibleId?: string | null }) => Promise<void>;
   importItems: (body: { add: ImportAdd[]; merge: ImportMerge[] }) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
-  addTraveler: (name: string, kind: string) => Promise<void>;
+  addTraveler: (body: TravelerInput & { starter?: StarterChoice }) => Promise<void>;
+  /** Only the fields sent change. `starter` adds suggestions they don't already have. */
+  updateTraveler: (id: string, body: Partial<TravelerInput> & { starter?: StarterChoice }) => Promise<void>;
+  removeTraveler: (id: string) => Promise<void>;
   updateTrip: (body: { name?: string; startDate?: string; endDate?: string }) => Promise<void>;
   addDocument: (body: { kind: string; title: string; details: string; fileName: string }) => Promise<void>;
   /** Uploads a PDF or photo into the trip's private wallet. */
@@ -105,8 +108,12 @@ export const useTripStore = create<TripState>()(
         },
 
         createTrip: async (body) => {
-          const next = await apiCall<TripBundle>('/trips', { method: 'POST', body: JSON.stringify(body) });
-          set({ data: next, lastSync: Date.now(), syncError: null });
+          try {
+            const next = await apiCall<TripBundle>('/trips', { method: 'POST', body: JSON.stringify(body) });
+            set({ data: next, lastSync: Date.now(), syncError: null });
+          } catch (e) {
+            throw new Error(readError(e));
+          }
         },
 
         joinTrip: async (code, displayName) => {
@@ -154,7 +161,9 @@ export const useTripStore = create<TripState>()(
           if (data) set({ data: { ...data, items: data.items.filter((i) => i.id !== id) } });
           await send(`/items/${id}`, 'DELETE').catch(() => get().refresh());
         },
-        addTraveler: (name, kind) => send('/travelers', 'POST', { name, kind }),
+        addTraveler: (body) => send('/travelers', 'POST', body).catch((e) => { throw new Error(readError(e)); }),
+        updateTraveler: (id, body) => send(`/travelers/${id}`, 'PATCH', body).catch((e) => { throw new Error(readError(e)); }),
+        removeTraveler: (id) => send(`/travelers/${id}`, 'DELETE').catch((e) => { throw new Error(readError(e)); }),
         updateTrip: (body) => send('/info', 'PATCH', body),
         addDocument: (body) => send('/documents', 'POST', body),
         uploadDocument: async ({ file, ...fields }) => {

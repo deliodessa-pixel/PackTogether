@@ -197,7 +197,7 @@ export function PlanForm({ initial, isFamily, defaultDay, onSubmit, onRemove }: 
       <Field label="What’s happening" value={title} onChangeText={setTitle} placeholder="Meet at the Old Town clock" />
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Field label="Day" value={day} onChangeText={setDay} placeholder="2026-12-04" keyboardType="numbers-and-punctuation" />
+          <Field label="Day" value={day} onChangeText={setDay} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
         </View>
         <View className="w-[96px]">
           <Field label="Time" value={time} onChangeText={setTime} placeholder="10:00" keyboardType="numbers-and-punctuation" />

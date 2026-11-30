@@ -69,6 +69,10 @@ export const travelers = apiSchema.table('travelers', {
   name: text('name').notNull(),
   kind: text('kind').notNull().default('adult'),
   position: integer('position').notNull().default(0),
+  // Optional and family-only: never read by the companion (shared) routes.
+  age: integer('age'),
+  // YYYY-MM-DD, or null. When set it wins over age.
+  birth_date: text('birth_date'),
 }, (t) => ({ tripIdx: index('travelers_trip_idx').on(t.trip_id) }));
 
 export const items = apiSchema.table('items', {
@@ -217,7 +221,7 @@ export const sharedItems = apiSchema.table('shared_items', {
   name: text('name').notNull(),
   qty: integer('qty').notNull().default(1),
   notes: text('notes').notNull().default(''),
-  // A person or a family, as free text ("Dima", "The Cohens"). Empty = nobody yet.
+  // A person or a family, as free text ("Anna", "The Cohens"). Empty = nobody yet.
   responsible: text('responsible').notNull().default(''),
   packed: boolean('packed').notNull().default(false),
   shopping: text('shopping').notNull().default('none'),

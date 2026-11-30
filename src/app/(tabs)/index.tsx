@@ -66,12 +66,12 @@ export default function HomeScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScrollView contentContainerClassName="px-5 pt-safe-offset-2 pb-safe-offset-22 gap-5" showsVerticalScrollIndicator={false}>
-        <BrandHeader unread={data.activity.length > 0} />
+        <BrandHeader unread={data.activity.length > 0} stopNames={trip.stops.map((s) => s.name)} />
 
         <View className="-mt-12 gap-2">
           <View className="flex-row items-center justify-between">
             <Text className="flex-1 font-serif text-[30px] text-foreground" numberOfLines={1} adjustsFontSizeToFit>
-              {trip.name} <Text style={{ color: '#7FA9D6' }}>❄</Text>
+              {trip.name}{trip.stops.length ? <Text style={{ color: '#7FA9D6' }}> ❄</Text> : null}
             </Text>
             <Pressable onPress={() => router.push('/edit-trip')} accessibilityLabel="Edit trip" className="size-10 items-center justify-center rounded-full border border-border bg-surface">
               <Icon sf="pencil" ion="pencil" size={16} color={Palette.sageInk} />
@@ -89,6 +89,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {trip.stops.length ? (
         <View className="flex-row items-center gap-1">
           {trip.stops.map((s, i) => (
             <View key={`${s.name}-${i}`} className="flex-1 flex-row items-center gap-1">
@@ -103,6 +104,7 @@ export default function HomeScreen() {
             </View>
           ))}
         </View>
+        ) : null}
 
         <Pressable onPress={() => router.navigate('/packing')} accessibilityLabel="Packing progress">
           <Panel className="flex-row items-center gap-3">
@@ -135,7 +137,7 @@ export default function HomeScreen() {
         ) : (
           <Panel tone="sage" className="flex-row items-center gap-3">
             <Icon sf="checkmark.seal.fill" ion="checkmark-done-circle" size={26} color={Palette.sageInk} />
-            <Text className="flex-1 font-serif text-[16px] text-sage-ink">Nothing left to buy. Everything’s in hand.</Text>
+            <Text className="flex-1 font-serif text-[16px] text-sage-ink">{items.length ? 'Nothing left to buy. Everything’s in hand.' : 'Nothing to buy yet. Add items on the Packing tab.'}</Text>
           </Panel>
         )}
 
@@ -172,6 +174,9 @@ export default function HomeScreen() {
             <Icon sf="chevron.right" ion="chevron-forward" size={14} color={Palette.muted} />
           </Pressable>
           <View className="mx-3 rounded-xl border border-border bg-field px-3">
+            {documents.length === 0 ? (
+              <Text className="py-4 text-center text-[13px] text-muted">No documents yet. Add your tickets, bookings or insurance and the family can open them here.</Text>
+            ) : null}
             {documents.slice(0, 4).map((d, i) => {
               const icon = docIcon(d.kind, d.title);
               const img = d.image ? docImages[d.image] : undefined;

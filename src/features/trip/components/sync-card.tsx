@@ -15,7 +15,7 @@ function syncedLabel(lastSync: number | null) {
   return m < 60 ? `Synced ${m} min ago` : 'Synced a while ago';
 }
 
-/** "Shared with Anna & Dima · ✓ Synced just now · In sync" */
+/** "Shared with Anna & Ben · ✓ Synced just now · In sync" */
 export function SyncCard() {
   const data = useTripStore((s) => s.data);
   const lastSync = useTripStore((s) => s.lastSync);

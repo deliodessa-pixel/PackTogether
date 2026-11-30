@@ -18,7 +18,20 @@ export type Trip = {
 
 /** travelerId: which family member this account said it is (null until they pick). */
 export type Member = { userId: string; name: string; lastSeen: string; travelerId?: string | null };
-export type Traveler = { id: string; trip_id: string; name: string; kind: TravelerKind; position: number };
+export type Traveler = {
+  id: string;
+  trip_id: string;
+  name: string;
+  kind: TravelerKind;
+  position: number;
+  /** Optional, family-only. A birth date wins over age when both are set. */
+  age?: number | null;
+  birth_date?: string | null;
+};
+
+/** A traveler as the app sends it. `starter` adds suggested items (never packed). */
+export type StarterChoice = 'basic' | 'personal' | 'empty';
+export type TravelerInput = { name: string; kind: TravelerKind; age?: number | null; birthDate?: string | null };
 export type Item = {
   id: string;
   trip_id: string;

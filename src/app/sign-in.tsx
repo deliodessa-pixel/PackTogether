@@ -11,7 +11,7 @@ import { SocialButtons } from '@/features/auth/components/social-buttons';
 import { BrandLockup } from '@/features/trip/components/brand-header';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 
-const hero = require('@/assets/images/hero-prague.jpg');
+const hero = require('@/assets/images/hero-travel.jpg');
 
 function readAuthError(e: unknown, mode: 'in' | 'up') {
   const msg = e instanceof Error ? e.message : String(e);

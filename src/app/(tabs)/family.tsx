@@ -5,7 +5,6 @@ import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
 import { Pressable } from '@/components/pressable';
-import { Segmented } from '@/components/segmented';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSharedStore } from '@/features/shared/store';
@@ -16,21 +15,14 @@ import { Panel } from '@/features/trip/components/panel';
 import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import { useTripStore } from '@/features/trip/store/trip-store';
-import type { TravelerKind } from '@/features/trip/types';
-import { isOnline, timeLabel, travelerIcon } from '@/features/trip/utils';
+import { isOnline, isRTL, timeLabel, travelerIcon, travelerSummary } from '@/features/trip/utils';
 import { fadeIn, reflow } from '@/lib/motion';
-
-const KINDS = ['adult', 'child', 'baby'] as const satisfies readonly TravelerKind[];
 
 export default function FamilyScreen() {
   const data = useTrip();
   const { signOut, deleteAccount, hasPassword } = useAuth();
-  const addTraveler = useTripStore((s) => s.addTraveler);
   const reset = useTripStore((s) => s.reset);
   const [showAll, setShowAll] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newKind, setNewKind] = useState<(typeof KINDS)[number]>('adult');
-  const [adding, setAdding] = useState(false);
   const [deletePw, setDeletePw] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,17 +81,6 @@ export default function FamilyScreen() {
       );
     } else {
       setDeletePw('');
-    }
-  };
-
-  const submitTraveler = async () => {
-    if (!newName.trim()) return;
-    setAdding(true);
-    try {
-      await addTraveler(newName.trim(), newKind);
-      setNewName('');
-    } finally {
-      setAdding(false);
     }
   };
 
@@ -172,24 +153,33 @@ export default function FamilyScreen() {
 
         <View className="gap-2">
           <Text className="font-serif text-[20px] text-foreground">Who’s packing</Text>
+          <Text className="-mt-1 text-[13px] text-muted">Tap someone to change their name, age or packing suggestions. Only your family sees this.</Text>
           <Panel className="py-1">
             {travelers.map((t, n) => {
               const ic = travelerIcon(t.kind);
               const mine = data.items.filter((i) => i.traveler_id === t.id);
               const packed = mine.filter((i) => i.packed).length;
               return (
-                <Animated.View key={t.id} layout={reflow} entering={fadeIn} className={n ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
-                  <Icon sf={ic.sf} ion={ic.ion} size={20} color={Palette.sageInk} />
-                  <Text className="flex-1 text-[15px] text-foreground">{t.name}</Text>
-                  <Text className="text-[13px] text-muted" style={{ fontVariant: ['tabular-nums'] }}>{packed} / {mine.length} packed</Text>
+                <Animated.View key={t.id} layout={reflow} entering={fadeIn} className={n ? 'border-t border-separator' : undefined}>
+                  <Pressable onPress={() => router.push({ pathname: '/traveler', params: { id: t.id } })} accessibilityRole="button" accessibilityLabel={`Edit ${t.name}`} className="flex-row items-center gap-3 py-3">
+                    <Icon sf={ic.sf} ion={ic.ion} size={20} color={Palette.sageInk} />
+                    <View className="flex-1">
+                      <Text className="text-[15px] text-foreground" style={isRTL(t.name) ? { writingDirection: 'rtl' } : undefined}>{t.name}{t.id === data.meTravelerId ? ' (You)' : ''}</Text>
+                      <Text className="text-xs text-muted">{travelerSummary(t, trip.start_date)}</Text>
+                    </View>
+                    <Text className="text-[13px] text-muted" style={{ fontVariant: ['tabular-nums'] }}>{packed} / {mine.length} packed</Text>
+                    <Icon sf="chevron.right" ion="chevron-forward" size={12} color={Palette.muted} />
+                  </Pressable>
                 </Animated.View>
               );
             })}
-            <View className="gap-3 border-t border-separator py-3">
-              <Field label="Add a traveller" value={newName} onChangeText={setNewName} placeholder="Grandma" onSubmitEditing={submitTraveler} returnKeyType="done" />
-              <Segmented values={KINDS} labels={['Adult', 'Child', 'Baby']} value={newKind} onChange={setNewKind} />
-              <PaperButton tone="sage" label="Add with a starter list" busy={adding} disabled={!newName.trim()} onPress={submitTraveler} />
-            </View>
+            <Pressable onPress={() => router.push('/traveler')} accessibilityRole="button" className="flex-row items-center gap-3 border-t border-separator py-3">
+              <View className="size-8 items-center justify-center rounded-full bg-sage">
+                <Icon sf="plus" ion="add" size={16} color={Palette.sageInk} />
+              </View>
+              <Text className="flex-1 text-[15px] font-medium text-sage-ink">Add a traveler</Text>
+              <Icon sf="chevron.right" ion="chevron-forward" size={12} color={Palette.muted} />
+            </Pressable>
           </Panel>
         </View>
 
