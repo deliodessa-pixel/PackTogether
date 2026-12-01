@@ -8,10 +8,11 @@
     "scheme": "expobase",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "bundleIdentifier": "app.tikyarok"
     },
     "android": {
-      "package": "app.newly.preview",
+      "package": "app.tikyarok",
       "predictiveBackGestureEnabled": false
     },
     "web": {
