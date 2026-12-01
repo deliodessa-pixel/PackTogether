@@ -4,6 +4,7 @@ import { copyBeforeTripItems, guessCategory, taskBodyToRow } from './tasks-share
 import type { HonoEnv } from '../env'
 import { authMiddleware } from '../middleware/auth'
 import { createDb, schema, type DB } from '../db/client'
+import { inspectUpload, cleanFileName, headHex, FORMATS, MAX_UPLOAD_MB } from '../lib/wallet-files'
 import { Storage } from '../platform/storage'
 import { noteFailedAttempt, sharingAdmin, tooManyAttempts } from './shared'
 import { ageOn, KINDS, STARTERS, starterFor, type Kind, type Starter } from './starter-lists'
@@ -36,7 +37,8 @@ function readItemFields(b: Record<string, unknown>): ItemInput {
   if (CATEGORIES.includes(b.category as never)) out.category = String(b.category)
   return out
 }
-const DOC_KINDS = ['flight', 'hotel', 'insurance', 'other'] as const
+const DOC_KINDS = ['flight', 'hotel', 'insurance', 'car', 'transport', 'activity', 'restaurant', 'address', 'other'] as const
+const ENTRY_TYPES = ['file', 'link', 'address', 'note'] as const
 
 const uid = () => crypto.randomUUID()
 const inviteCode = () => {
@@ -57,10 +59,6 @@ async function membership(db: DB, tripId: string, userId: string) {
 }
 
 const TRIAL_DAYS = 30
-const MAX_FILE = 15 * 1024 * 1024
-const FILE_TYPES: Record<string, string> = {
-  'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heic', 'image/webp': 'webp',
-}
 
 
 /**
@@ -72,7 +70,7 @@ function accessOf(trip: { plan: string; created_at: Date } | undefined) {
   const trialEndsAt = new Date(created + TRIAL_DAYS * 86400000)
   const trial = trip?.plan !== 'explore' && Date.now() < trialEndsAt.getTime()
   const explore = trip?.plan === 'explore' || trial
-  return { plan: trip?.plan === 'explore' ? 'explore' : 'pack', trial, trialEndsAt: trialEndsAt.toISOString(), canUpload: explore, canOpenFiles: true }
+  return { plan: trip?.plan === 'explore' ? 'explore' : 'pack', trial, trialEndsAt: trialEndsAt.toISOString(), canUpload: explore, canOpenFiles: true, maxUploadMb: MAX_UPLOAD_MB }
 }
 
 const formatSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -434,23 +432,112 @@ tripRoutes.delete('/trips/:id/items/:itemId', async (c) => {
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
+// ---- Travel Wallet. Membership is checked by the /trips/:id/* middleware above, so only signed-in
+// family members of this trip reach these routes. Companions use /shared/*, which never reads documents.
+
+const ymd = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null)
+const stripControls = (v: string) => v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+const text = (v: unknown, max: number) => (typeof v === 'string' ? stripControls(v.normalize('NFC')).trim().slice(0, max) : '')
+
+/** A web address people can safely open: http or https, a real host, no embedded password. */
+function safeUrl(v: unknown): { ok: true; url: string } | { ok: false; error: string } {
+  const raw = text(v, 2000)
+  if (!raw) return { ok: false, error: 'Paste the link, starting with https://' }
+  let u: URL
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`)
+  } catch {
+    return { ok: false, error: 'That doesn’t look like a web link. Check it and paste it again.' }
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'Only web links (https:// or http://) can be saved.' }
+  if (u.username || u.password) return { ok: false, error: 'That link has a password inside it. Save the plain link instead.' }
+  if (!u.hostname || (!u.hostname.includes('.') && u.hostname !== 'localhost')) return { ok: false, error: 'That link is missing its website name.' }
+  return { ok: true, url: u.toString() }
+}
+
+type EntryFields = Partial<typeof documents.$inferInsert>
+
+/** Validates the fields of a link, address or note (and the shared ones of a file). */
+function readEntry(b: Record<string, unknown>, type: string, partial: boolean): { ok: true; row: EntryFields } | { ok: false; error: string } {
+  const row: EntryFields = {}
+  if (!partial || b.title !== undefined) {
+    const title = text(b.title, 80)
+    if (!title) return { ok: false, error: 'Give it a title.' }
+    row.title = title
+  }
+  if (!partial || b.kind !== undefined) row.kind = DOC_KINDS.includes(b.kind as never) ? String(b.kind) : type === 'address' ? 'address' : 'other'
+  if (!partial || b.notes !== undefined) row.notes = text(b.notes, 2000)
+  if (!partial || b.date !== undefined) {
+    if (b.date && !ymd(b.date)) return { ok: false, error: 'Pick a valid date.' }
+    row.entry_date = ymd(b.date)
+  }
+  if (type === 'link' && (!partial || b.url !== undefined)) {
+    const u = safeUrl(b.url)
+    if (!u.ok) return u
+    row.url = u.url
+  }
+  if (type === 'address') {
+    if (!partial || b.address !== undefined) {
+      const addr = text(b.address, 400)
+      if (!addr) return { ok: false, error: 'Type the address.' }
+      row.address = addr
+    }
+    if (!partial || b.mapUrl !== undefined) {
+      if (b.mapUrl) {
+        const u = safeUrl(b.mapUrl)
+        if (!u.ok) return { ok: false, error: `Map link: ${u.error}` }
+        row.map_url = u.url
+      } else row.map_url = null
+    }
+    if (!partial || b.lat !== undefined || b.lng !== undefined) {
+      const has = b.lat !== undefined && b.lat !== null && b.lat !== '' && b.lng !== undefined && b.lng !== null && b.lng !== ''
+      const lat = Number(b.lat), lng = Number(b.lng)
+      if (has && (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)) {
+        return { ok: false, error: 'Those coordinates aren’t valid. Use latitude, longitude like 50.087, 14.421.' }
+      }
+      row.lat = has ? lat : null
+      row.lng = has ? lng : null
+    }
+  }
+  return { ok: true, row }
+}
+
+/** The one line older screens show under the title. */
+function summaryOf(r: { entry_type?: string | null; url?: string | null; address?: string | null; notes?: string | null; entry_date?: string | null }) {
+  const bits: string[] = []
+  if (r.entry_date) bits.push(r.entry_date)
+  if (r.entry_type === 'link' && r.url) { try { bits.push(new URL(r.url).hostname.replace(/^www\./, '')) } catch {} }
+  if (r.entry_type === 'address' && r.address) bits.push(r.address.split('\n')[0]!)
+  if (!bits.length && r.notes) bits.push(r.notes.split('\n')[0]!)
+  return bits.join(' · ').slice(0, 120)
+}
+
+// Save a link, an address or a note (or booking details with no file, from older app builds).
 tripRoutes.post('/trips/:id/documents', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
-  const b = await c.req.json<Record<string, unknown>>()
-  const title = clean(b.title, 60)
-  if (!title) return c.json({ error: 'Give the document a title.' }, 400)
-  const kind = DOC_KINDS.includes(b.kind as never) ? String(b.kind) : 'other'
-  const details = clean(b.details, 120)
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>))
+  const type = ENTRY_TYPES.includes(b.type as never) && b.type !== 'file' ? String(b.type) : 'note'
+  // Older builds send { kind, title, details }: details become the note.
+  if (b.type === undefined && b.notes === undefined && typeof b.details === 'string') b.notes = b.details
+  const parsed = readEntry(b, type, false)
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400)
+  const row = { ...parsed.row, entry_type: type }
+  const summary = summaryOf(row)
   await db.insert(documents).values({
-    id: uid(), trip_id: id, kind, title, subtitle: details, lines: details ? [details] : [],
-    file_name: clean(b.fileName, 80) || null, file_size: clean(b.fileSize, 20) || null,
+    ...row, id: uid(), trip_id: id, kind: row.kind!, title: row.title!, subtitle: summary, lines: summary ? [summary] : [],
   })
-  await log(db, id, (c.get('memberName') ?? 'Someone'), 'added', `“${title}”`, 'edit')
+  await log(db, id, (c.get('memberName') ?? 'Someone'), 'added', `“${row.title}”`, 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
-// Upload a file into the trip's private storage. Explore / trial only.
+/**
+ * Upload a file into the trip's private storage (Explore or trial only). Two ways in:
+ * - raw bytes (application/octet-stream) with the details in an X-Upload-Meta header, which is
+ *   what the app sends now, so nothing between the picker and here can change the bytes;
+ * - multipart form data with a `file` part, which installed builds from before this change send.
+ * Either way the bytes decide what the file is; the declared type is only logged.
+ */
 tripRoutes.post('/trips/:id/documents/upload', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
@@ -458,42 +545,70 @@ tripRoutes.post('/trips/:id/documents/upload', async (c) => {
   if (!accessOf(trip).canUpload) {
     return c.json({ error: 'Uploading files is part of Explore. Your trip is on Pack, and the files already in the wallet are kept.' }, 402)
   }
-  const form = await c.req.formData().catch(() => null)
-  const file = form?.get('file')
-  if (!form || !file || typeof file === 'string') return c.json({ error: 'Choose a file to upload.' }, 400)
-  const blob = file as unknown as File
-  const declared = (blob.type || '').toLowerCase().split(';')[0]!.trim()
-  const hinted = clean(form.get('mime'), 40).toLowerCase()
-  const mime = FILE_TYPES[declared] ? declared : hinted
-  if (!FILE_TYPES[mime]) return c.json({ error: 'Upload a PDF or a photo (JPEG, PNG, HEIC or WebP).' }, 400)
-  if (blob.size > MAX_FILE) return c.json({ error: 'That file is over 15 MB. Try a smaller copy.' }, 400)
-  if (!blob.size) return c.json({ error: 'That file is empty.' }, 400)
-  // Check the bytes look like what was claimed: PDF, JPEG, PNG, WebP or HEIC.
-  const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
-  const ascii = (a: number, b: number) => String.fromCharCode(...head.slice(a, b))
-  const sniffOk =
-    mime === 'application/pdf' ? ascii(0, 4) === '%PDF'
-    : mime === 'image/jpeg' ? head[0] === 0xff && head[1] === 0xd8
-    : mime === 'image/png' ? head[0] === 0x89 && ascii(1, 4) === 'PNG'
-    : mime === 'image/webp' ? ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP'
-    : ascii(4, 8) === 'ftyp'
-  if (!sniffOk) return c.json({ error: 'That file doesn’t look like a PDF or photo. Try exporting it again.' }, 400)
-  const title = clean(form.get('title'), 60) || clean(blob.name, 60) || 'Document'
-  const kind = DOC_KINDS.includes(form.get('kind') as never) ? String(form.get('kind')) : 'other'
-  const details = clean(form.get('details'), 120)
+  const maxBytes = MAX_UPLOAD_MB * 1024 * 1024
+  const tooBig = `That file is over ${MAX_UPLOAD_MB} MB. Try a smaller copy, or save just the pages you need as a PDF.`
+  const length = Number(c.req.header('content-length') ?? 0)
+  if (length > maxBytes + 64 * 1024) return c.json({ error: tooBig, reason: 'too-big' }, 413)
+
+  let bytes: Uint8Array
+  let meta: Record<string, unknown> = {}
+  let declared = ''
+  const ctype = (c.req.header('content-type') ?? '').toLowerCase()
+  if (ctype.startsWith('multipart/form-data')) {
+    const form = await c.req.formData().catch(() => null)
+    const file = form?.get('file')
+    if (!form || !file || typeof file === 'string') return c.json({ error: 'Choose a file to upload.', reason: 'no-file' }, 400)
+    const blob = file as unknown as File
+    declared = blob.type || ''
+    bytes = new Uint8Array(await blob.arrayBuffer())
+    for (const k of ['kind', 'title', 'details', 'notes', 'date', 'fileName', 'mime']) {
+      const v = form.get(k)
+      if (typeof v === 'string') meta[k] = v
+    }
+    if (!meta.fileName) meta.fileName = blob.name
+  } else {
+    try {
+      meta = JSON.parse(decodeURIComponent(c.req.header('x-upload-meta') ?? '%7B%7D')) as Record<string, unknown>
+    } catch {
+      return c.json({ error: 'The upload was incomplete. Try again.', reason: 'bad-meta' }, 400)
+    }
+    declared = String(meta.mime ?? ctype)
+    bytes = new Uint8Array(await c.req.arrayBuffer())
+  }
+  if (bytes.length > maxBytes) return c.json({ error: tooBig, reason: 'too-big' }, 413)
+  const declaredSize = Number(meta.size)
+  if (Number.isFinite(declaredSize) && declaredSize > 0 && declaredSize !== bytes.length) {
+    console.warn('wallet upload size mismatch', { declaredSize, got: bytes.length })
+    return c.json({ error: 'Only part of the file arrived. Check your connection and try again.', reason: 'truncated' }, 400)
+  }
+
+  const rawName = typeof meta.fileName === 'string' ? meta.fileName : ''
+  const verdict = inspectUpload(bytes, rawName)
+  if (!verdict.ok) {
+    // Enough to diagnose a refusal from the logs without keeping anything of the file.
+    console.warn('wallet upload refused', { reason: verdict.reason, declared, size: bytes.length, head: headHex(bytes), ext: /\.[^.]{1,5}$/.exec(rawName)?.[0] ?? '' })
+    return c.json({ error: verdict.error, reason: verdict.reason }, 400)
+  }
+  const found = verdict.file
+  if (meta.notes === undefined && typeof meta.details === 'string') meta.notes = meta.details
+  const parsed = readEntry({ ...meta, title: text(meta.title, 80) || rawName.replace(/\.[^.]+$/, '') || 'Document' }, 'file', false)
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400)
   const docId = uid()
   const key = `trips/${id}/docs/${docId}`
-  const name = clean(form.get('fileName'), 80) || clean(blob.name, 80) || `${title}.${FILE_TYPES[mime]}`
-  await new Storage(c.env).put('storage', key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
+  const name = cleanFileName(rawName, parsed.row.title!, found.ext)
+  await new Storage(c.env).put('storage', key, bytes, { httpMetadata: { contentType: found.mime } })
+  const row = { ...parsed.row, entry_type: 'file' }
+  const summary = summaryOf(row)
   await db.insert(documents).values({
-    id: docId, trip_id: id, kind, title, subtitle: details, lines: details ? [details] : [],
-    file_name: name, file_size: formatSize(blob.size), mime, storage_key: key,
+    ...row, id: docId, trip_id: id, kind: row.kind!, title: row.title!, subtitle: summary, lines: summary ? [summary] : [],
+    file_name: name, file_size: formatSize(bytes.length), mime: found.mime, storage_key: key,
   })
-  await log(db, id, (c.get('memberName') ?? 'Someone'), 'uploaded', `“${title}”`, 'edit')
+  await log(db, id, (c.get('memberName') ?? 'Someone'), 'uploaded', `“${row.title}”`, 'edit')
   return c.json(await bundle(db, id, c.get('userId')))
 })
 
-// The file itself, only for signed-in trip members (membership is checked above). Never cached.
+// The file itself, only for signed-in trip members (membership is checked above). Never cached,
+// never a public link: the app downloads it with the member's token into a temporary copy.
 tripRoutes.get('/trips/:id/documents/:docId/file', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
@@ -501,23 +616,51 @@ tripRoutes.get('/trips/:id/documents/:docId/file', async (c) => {
   if (!d?.storage_key) return c.json({ error: 'not_found' }, 404)
   const obj = await new Storage(c.env).get('storage', d.storage_key)
   if (!obj) return c.json({ error: 'not_found' }, 404)
-  const name = (d.file_name ?? 'document').replace(/[^\w.\- ]+/g, '_')
+  const full = d.file_name ?? 'document'
+  const ext = full.includes('.') ? full.split('.').pop()! : 'bin'
+  const asciiBase = full.replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[^\x20-\x7e]+/g, '').replace(/["\\;]+/g, '_').trim()
+  const ascii = `${asciiBase || 'document'}.${ext.replace(/[^\w]/g, '') || 'bin'}`
   return new Response(obj.body as unknown as ReadableStream, {
     headers: {
       'Content-Type': d.mime ?? obj.httpMetadata?.contentType ?? 'application/octet-stream',
-      'Content-Disposition': `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(d.file_name ?? 'document')}`,
+      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(full)}`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },
   })
 })
 
+// Star, or edit the entry's details. The stored file itself never changes; renaming changes the
+// name it downloads with.
 tripRoutes.patch('/trips/:id/documents/:docId', async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param('id')
-  const b = await c.req.json<Record<string, unknown>>()
-  if (typeof b.starred === 'boolean') {
-    await db.update(documents).set({ starred: b.starred }).where(and(eq(documents.id, c.req.param('docId')), eq(documents.trip_id, id)))
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>))
+  const [d] = await db.select().from(documents).where(and(eq(documents.id, c.req.param('docId')), eq(documents.trip_id, id)))
+  if (!d) return c.json({ error: 'That entry was removed.' }, 404)
+  const patch: EntryFields = {}
+  if (typeof b.starred === 'boolean') patch.starred = b.starred
+  const editing = ['title', 'kind', 'notes', 'date', 'url', 'address', 'mapUrl', 'lat', 'lng', 'fileName'].some((k) => b[k] !== undefined)
+  if (editing) {
+    const parsed = readEntry(b, d.entry_type, true)
+    if (!parsed.ok) return c.json({ error: parsed.error }, 400)
+    Object.assign(patch, parsed.row)
+    if (b.fileName !== undefined && d.storage_key) {
+      const ext = (d.file_name ?? '').split('.').pop() ?? Object.values(FORMATS).find((f) => f.mime === d.mime)?.ext ?? 'pdf'
+      const base = text(b.fileName, 110).replace(/\.[^.]{1,5}$/, '')
+      patch.file_name = cleanFileName(base ? `${base}.${ext}` : '', d.title, ext)
+    }
+    // Edited entries get a fresh summary line; untouched older rows keep their original details.
+    const next = { ...d, ...patch }
+    if (next.notes !== d.notes || next.url !== d.url || next.address !== d.address || next.entry_date !== d.entry_date) {
+      const summary = summaryOf(next)
+      patch.subtitle = summary
+      patch.lines = summary ? [summary] : []
+    }
+  }
+  if (Object.keys(patch).length) {
+    await db.update(documents).set(patch).where(and(eq(documents.id, d.id), eq(documents.trip_id, id)))
+    if (editing) await log(db, id, (c.get('memberName') ?? 'Someone'), 'edited', `“${patch.title ?? d.title}”`, 'edit')
   }
   return c.json(await bundle(db, id, c.get('userId')))
 })
@@ -529,6 +672,8 @@ tripRoutes.delete('/trips/:id/documents/:docId', async (c) => {
   if (d) {
     if (d.storage_key) await new Storage(c.env).delete('storage', d.storage_key)
     await db.delete(documents).where(eq(documents.id, d.id))
+    // A to-do that pointed at it keeps its status; only the link goes.
+    await db.update(tripTasks).set({ link: '' }).where(and(eq(tripTasks.trip_id, id), eq(tripTasks.link, `doc:${d.id}`)))
     await log(db, id, (c.get('memberName') ?? 'Someone'), 'removed', `“${d.title}”`, 'edit')
   }
   return c.json(await bundle(db, id, c.get('userId')))

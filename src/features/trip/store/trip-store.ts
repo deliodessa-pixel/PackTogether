@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { apiCall } from '@/lib/api';
-import { type PickedFile, uploadForm } from '../wallet/files';
+import { type PickedFile, uploadFile } from '../wallet/files';
 import { zustandStorage } from '@/lib/storage';
-import type { Item, ShoppingState, Task, TaskInput, TaskSubtask, TravelerInput, StarterChoice, TripBundle, TripDocument } from '../types';
+import type { EntryInput, Item, ShoppingState, Task, TaskInput, TaskSubtask, TravelerInput, StarterChoice, TripBundle, TripDocument } from '../types';
 
 export type ImportAdd = { travelerId: string; category: string; name: string; qty: number; packed: boolean; shopping: ShoppingState; notes: string };
 export type ImportMerge = { id: string; qty?: number; packed?: boolean; shopping?: ShoppingState; notes?: string };
@@ -33,9 +33,12 @@ type TripState = {
   updateTraveler: (id: string, body: Partial<TravelerInput> & { starter?: StarterChoice }) => Promise<void>;
   removeTraveler: (id: string) => Promise<void>;
   updateTrip: (body: { name?: string; startDate?: string; endDate?: string }) => Promise<void>;
-  addDocument: (body: { kind: string; title: string; details: string; fileName: string }) => Promise<void>;
-  /** Uploads a PDF or photo into the trip's private wallet. */
-  uploadDocument: (body: { kind: string; title: string; details: string; file: PickedFile }) => Promise<void>;
+  /** Saves a link, an address or a note. Throws a readable Error when it isn't saved. */
+  addEntry: (body: EntryInput & { type: 'link' | 'address' | 'note' }) => Promise<void>;
+  /** Uploads a file into the trip's private wallet. Throws a readable Error when it isn't saved. */
+  uploadDocument: (body: EntryInput & { file: PickedFile }) => Promise<void>;
+  /** Edits an entry's details (or a file's name). The stored file itself never changes. */
+  updateDocument: (id: string, body: EntryInput & { fileName?: string }) => Promise<void>;
   toggleStar: (doc: TripDocument) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   /** Before We Go. Each throws an Error with a readable message when it is not saved. */
@@ -165,23 +168,23 @@ export const useTripStore = create<TripState>()(
         updateTraveler: (id, body) => send(`/travelers/${id}`, 'PATCH', body).catch((e) => { throw new Error(readError(e)); }),
         removeTraveler: (id) => send(`/travelers/${id}`, 'DELETE').catch((e) => { throw new Error(readError(e)); }),
         updateTrip: (body) => send('/info', 'PATCH', body),
-        addDocument: (body) => send('/documents', 'POST', body),
+        addEntry: (body) => send('/documents', 'POST', body).catch((e) => { throw new Error(readError(e)); }),
+        updateDocument: (id, body) => send(`/documents/${id}`, 'PATCH', body).catch((e) => { throw new Error(readError(e)); }),
         uploadDocument: async ({ file, ...fields }) => {
           const tripId = get().data?.trip.id;
           if (!tripId) return;
-          try {
-            const next = await uploadForm<TripBundle>(`/trips/${tripId}/documents/upload`, { ...fields, mime: file.mimeType, fileName: file.name }, file);
-            set({ data: next, lastSync: Date.now(), syncError: null });
-          } catch (e) {
-            throw new Error(readError(e));
-          }
+          const strings: Record<string, string> = {};
+          for (const [k, v] of Object.entries(fields)) if (typeof v === 'string') strings[k] = v;
+          // uploadFile already throws sentences meant for the person.
+          const next = await uploadFile<TripBundle>(`/trips/${tripId}/documents/upload`, strings, file);
+          set({ data: next, lastSync: Date.now(), syncError: null });
         },
         toggleStar: async (doc) => {
           const data = get().data;
           if (data) set({ data: { ...data, documents: data.documents.map((d) => (d.id === doc.id ? { ...d, starred: !doc.starred } : d)) } });
           await send(`/documents/${doc.id}`, 'PATCH', { starred: !doc.starred }).catch(() => {});
         },
-        deleteDocument: (id) => send(`/documents/${id}`, 'DELETE'),
+        deleteDocument: (id) => send(`/documents/${id}`, 'DELETE').catch((e) => { throw new Error(readError(e)); }),
 
         addTask: async (body) => {
           const before = new Set((get().data?.tasks ?? []).map((t) => t.id));

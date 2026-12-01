@@ -6,7 +6,7 @@ import { Image } from '@/components/image';
 import { Pressable } from '@/components/pressable';
 import { Palette } from '@/constants/theme';
 import { BrandHeader } from '@/features/trip/components/brand-header';
-import { docImages } from '@/features/trip/components/doc-card';
+import { docImages, openEntry } from '@/features/trip/components/doc-card';
 import { PaperButton } from '@/features/trip/components/form';
 import { Panel } from '@/features/trip/components/panel';
 import { ProgressRing } from '@/features/trip/components/progress-ring';
@@ -175,13 +175,13 @@ export default function HomeScreen() {
           </Pressable>
           <View className="mx-3 rounded-xl border border-border bg-field px-3">
             {documents.length === 0 ? (
-              <Text className="py-4 text-center text-[13px] text-muted">No documents yet. Add your tickets, bookings or insurance and the family can open them here.</Text>
+              <Text className="py-4 text-center text-[13px] text-muted">Nothing here yet. Add tickets, booking links, addresses or notes and the family can open them here.</Text>
             ) : null}
             {documents.slice(0, 4).map((d, i) => {
               const icon = docIcon(d.kind, d.title);
               const img = d.image ? docImages[d.image] : undefined;
               return (
-                <View key={d.id} className={i ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
+                <Pressable key={d.id} onPress={() => openEntry(d)} accessibilityLabel={d.title} className={i ? 'flex-row items-center gap-3 border-t border-separator py-3' : 'flex-row items-center gap-3 py-3'}>
                   <Icon sf={icon.sf} ion={icon.ion} size={22} color={d.kind === 'insurance' ? Palette.terracotta : Palette.sageInk} />
                   <View className="flex-1">
                     <Text className="font-serif-semi text-[15px] text-foreground" numberOfLines={1}>{d.title}</Text>
@@ -189,12 +189,12 @@ export default function HomeScreen() {
                   </View>
                   {img ? <Image source={img} className="h-10 w-[72px] rounded-md" contentFit="cover" /> : null}
                   <Icon sf="checkmark.circle.fill" ion="checkmark-circle" size={22} color={Palette.forest} />
-                </View>
+                </Pressable>
               );
             })}
           </View>
           <View className="items-center p-4">
-            <PaperButton tone="sage" label="Add document" icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} className="px-8 py-2.5" />
+            <PaperButton tone="sage" label="Add to wallet" icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} className="px-8 py-2.5" />
           </View>
         </Panel>
 

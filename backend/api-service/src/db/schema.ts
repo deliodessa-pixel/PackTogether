@@ -1,4 +1,4 @@
-import { pgSchema, text, integer, timestamp, jsonb, index, boolean, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgSchema, text, integer, timestamp, jsonb, index, boolean, uniqueIndex, doublePrecision } from 'drizzle-orm/pg-core';
 
 // api-service tables live in their own Postgres schema so the auth-service
 // (which shares the tenant Neon DB) can migrate without touching api
@@ -108,6 +108,17 @@ export const documents = apiSchema.table('documents', {
   // Uploaded file, kept in the private bucket and only served to trip members.
   storage_key: text('storage_key'),
   mime: text('mime'),
+  // What the entry is: an uploaded file, a saved link, an address or a note. Older rows are files
+  // or (details only) notes, set once by migration 0010.
+  entry_type: text('entry_type').notNull().default('file'),
+  url: text('url'),
+  address: text('address'),
+  map_url: text('map_url'),
+  lat: doublePrecision('lat'),
+  lng: doublePrecision('lng'),
+  notes: text('notes').notNull().default(''),
+  /** YYYY-MM-DD, optional: the day the booking or ticket is for. */
+  entry_date: text('entry_date'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({ tripIdx: index('documents_trip_idx').on(t.trip_id) }));
 

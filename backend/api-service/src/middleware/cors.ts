@@ -5,6 +5,6 @@ import { cors } from 'hono/cors'
 export const corsMiddleware = cors({
   origin: '*',
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowHeaders: ['Authorization', 'Content-Type', 'X-Request-Id'],
+  allowHeaders: ['Authorization', 'Content-Type', 'X-Request-Id', 'X-Upload-Meta'],
   maxAge: 86400,
 })

@@ -1,7 +1,9 @@
 export type Category = 'clothes' | 'toiletries' | 'medicine' | 'documents' | 'baby' | 'electronics' | 'shopping' | 'before_trip' | 'other';
 /** Shopping is tracked apart from packing: an item can be bought but not packed yet. */
 export type ShoppingState = 'none' | 'need' | 'bought';
-export type DocKind = 'flight' | 'hotel' | 'insurance' | 'other';
+export type DocKind = 'flight' | 'hotel' | 'insurance' | 'car' | 'transport' | 'activity' | 'restaurant' | 'address' | 'other';
+/** What a wallet entry holds: an uploaded file, a web link, a place, or a plain note. */
+export type EntryType = 'file' | 'link' | 'address' | 'note';
 export type TravelerKind = 'adult' | 'child' | 'baby';
 
 export type Stop = { name: string; start: string; end: string; icon: 'city' | 'mountain' };
@@ -62,7 +64,30 @@ export type TripDocument = {
   /** A real file is stored privately for this document (Explore). */
   has_file?: boolean;
   mime?: string | null;
+  /** Missing in a cache saved before entry types existed; read it through entryTypeOf(). */
+  entry_type?: EntryType;
+  url?: string | null;
+  address?: string | null;
+  map_url?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string;
+  /** YYYY-MM-DD */
+  entry_date?: string | null;
   created_at: string;
+};
+/** The details of a wallet entry the app sends. Only the fields that apply to its type matter. */
+export type EntryInput = {
+  kind?: DocKind;
+  title?: string;
+  notes?: string;
+  /** YYYY-MM-DD, or null to clear it. */
+  date?: string | null;
+  url?: string;
+  address?: string;
+  mapUrl?: string;
+  lat?: number | null;
+  lng?: number | null;
 };
 /** What the trip's plan allows, computed by the server. */
 export type Access = {
@@ -71,6 +96,8 @@ export type Access = {
   trialEndsAt: string;
   canUpload: boolean;
   canOpenFiles: boolean;
+  /** The server's upload limit. Older servers didn't send it. */
+  maxUploadMb?: number;
 };
 export type Activity = {
   id: number;

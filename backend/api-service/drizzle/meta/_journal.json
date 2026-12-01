@@ -64,6 +64,20 @@
       "when": 1796053053717,
       "tag": "0008_hot_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796140482489,
+      "tag": "0009_amusing_champions",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796140487246,
+      "tag": "0010_wallet_entry_types",
+      "breakpoints": true
     }
   ]
 }

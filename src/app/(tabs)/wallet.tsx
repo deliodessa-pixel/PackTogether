@@ -13,7 +13,7 @@ import { Panel } from '@/features/trip/components/panel';
 import { StatusScrim } from '@/features/trip/components/status-scrim';
 import { useTrip } from '@/features/trip/hooks/use-trip-sync';
 import type { DocKind } from '@/features/trip/types';
-import { DOC_FILTERS } from '@/features/trip/utils';
+import { DOC_KINDS, docIcon } from '@/features/trip/utils';
 import { fadeIn, reflow } from '@/lib/motion';
 
 const passport = require('@/assets/images/passport.jpg');
@@ -22,7 +22,10 @@ export default function WalletScreen() {
   const data = useTrip();
   const [filter, setFilter] = useState<DocKind | 'all'>('all');
   if (!data) return <View className="flex-1 bg-background" />;
+  // Only categories that hold something, plus the one picked, so the row stays short.
+  const used = DOC_KINDS.filter((k) => k.key === filter || data.documents.some((d) => d.kind === k.key));
   const docs = data.documents.filter((d) => filter === 'all' || d.kind === filter);
+  const label = DOC_KINDS.find((k) => k.key === filter)?.label;
 
   return (
     <View className="flex-1 bg-background">
@@ -32,22 +35,23 @@ export default function WalletScreen() {
           <Image source={passport} className="size-20 rounded-2xl" contentFit="cover" />
           <View className="flex-1 gap-1">
             <Text className="font-serif text-[30px] text-foreground">Travel Wallet</Text>
-            <Text className="text-[15px] text-muted">All trip documents in one place</Text>
+            <Text className="text-[15px] text-muted">Files, links, addresses and notes</Text>
           </View>
         </View>
 
         {data.access ? <PlanBanner access={data.access} files={data.documents.filter((d) => d.has_file).length} /> : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-2" contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {DOC_FILTERS.map((f) => (
-            <Chip key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />
+          <Chip label={`All · ${data.documents.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
+          {used.map((k) => (
+            <Chip key={k.key} label={`${k.short} · ${data.documents.filter((d) => d.kind === k.key).length}`} icon={docIcon(k.key, '')} selected={filter === k.key} onPress={() => setFilter(k.key)} />
           ))}
         </ScrollView>
 
         <View className="gap-3">
           {docs.length === 0 ? (
             <Panel className="items-center py-8">
-              <Text className="text-[14px] text-muted">No documents here yet.</Text>
+              <Text className="px-6 text-center text-[14px] text-muted">{label ? `Nothing in ${label} yet.` : 'Nothing in the wallet yet. Add a file, a booking link, an address or a note.'}</Text>
             </Panel>
           ) : (
             docs.map((d) => (
@@ -58,7 +62,7 @@ export default function WalletScreen() {
           )}
         </View>
 
-        <PaperButton tone="sage" label={data.access?.canUpload ? 'Add document or file' : 'Add booking details'} icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push('/add-document')} />
+        <PaperButton tone="sage" label="Add to wallet" icon={{ sf: 'plus', ion: 'add' }} onPress={() => router.push(filter === 'all' ? '/add-document' : { pathname: '/add-document', params: { kind: filter, type: filter === 'address' ? 'address' : undefined } })} />
       </ScrollView>
       <StatusScrim />
     </View>

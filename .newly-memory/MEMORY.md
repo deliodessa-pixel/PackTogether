@@ -5,3 +5,4 @@
 - [Before We Go](before-we-go.md): trip to-do list design, statuses, reminders, what's not built yet
 - [Traveler profiles](traveler-profiles.md): generic onboarding, adult/child/baby + age, starter choice, no prototype defaults
 - [Sign-in options](sign-in-options.md): password reset + Google/Apple, keys still needed, route order trap
+- [Travel Wallet](travel-wallet.md): entry types, PDF root cause, formats, privacy, untested Android items

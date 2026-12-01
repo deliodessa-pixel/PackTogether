@@ -30,7 +30,7 @@ function pickOnAndroid(value: Date, mode: 'date' | 'time', onPick: (d: Date) => 
 const whenLabel = (d: Date) => `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 
 export default function TaskSheet() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, link: linkParam } = useLocalSearchParams<{ id?: string; link?: string }>();
   const data = useTrip();
   const tasks = useTasks();
   const addTask = useTripStore((s) => s.addTask);
@@ -50,7 +50,7 @@ export default function TaskSheet() {
   const [responsibleId, setResponsibleId] = useState<string | null>(task?.responsible_id ?? null);
   const [subtasks, setSubtasks] = useState<TaskSubtask[]>(task?.subtasks ?? []);
   const [newSub, setNewSub] = useState('');
-  const [link, setLink] = useState(task?.link ?? '');
+  const [link, setLink] = useState(task?.link ?? linkParam ?? '');
   const savedReminder = task ? reminderFor(task.id) : null;
   const [remind, setRemind] = useState(!!savedReminder);
   const defaultRemindAt = () => {
@@ -309,7 +309,7 @@ export default function TaskSheet() {
             <Text className="text-xs text-peach-ink">That one is an example booking, not a real document. Add the real one in the Wallet.</Text>
           ) : null}
           {task?.link ? (
-            <Pressable onPress={() => { router.back(); router.navigate('/wallet'); }} className="flex-row items-center gap-1.5 self-start py-1">
+            <Pressable onPress={() => { const docId = task.link.startsWith('doc:') ? task.link.slice(4) : ''; router.back(); if (docId && docs.some((d) => d.id === docId)) router.push({ pathname: '/wallet-entry', params: { id: docId } }); else router.navigate('/wallet'); }} className="flex-row items-center gap-1.5 self-start py-1">
               <Icon sf="arrow.up.right.square" ion="open-outline" size={14} color={Palette.dustyInk} />
               <Text className="text-[14px] font-medium text-dusty-ink">Open in Wallet</Text>
             </Pressable>

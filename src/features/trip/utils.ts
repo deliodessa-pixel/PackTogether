@@ -1,4 +1,4 @@
-import type { Category, DocKind, Item, Traveler, TravelerKind } from './types';
+import type { Category, DocKind, EntryType, Item, Traveler, TravelerKind, TripDocument } from './types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -46,19 +46,38 @@ export const CATEGORIES = ALL_CATEGORIES.filter((c) => c.key !== 'before_trip');
 
 export const categoryLabel = (key: string) => ALL_CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
 
-export const DOC_FILTERS: { key: DocKind | 'all'; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'flight', label: 'Flights' },
-  { key: 'hotel', label: 'Hotels' },
-  { key: 'insurance', label: 'Insurance' },
-  { key: 'other', label: 'Other' },
+export const DOC_KINDS: { key: DocKind; label: string; short: string }[] = [
+  { key: 'flight', label: 'Flights', short: 'Flights' },
+  { key: 'hotel', label: 'Hotels & Accommodation', short: 'Hotels' },
+  { key: 'insurance', label: 'Insurance', short: 'Insurance' },
+  { key: 'car', label: 'Car Rental', short: 'Car rental' },
+  { key: 'transport', label: 'Transport', short: 'Transport' },
+  { key: 'activity', label: 'Activities & Tickets', short: 'Tickets' },
+  { key: 'restaurant', label: 'Restaurants', short: 'Restaurants' },
+  { key: 'address', label: 'Important Addresses', short: 'Addresses' },
+  { key: 'other', label: 'Other', short: 'Other' },
 ];
+
+export const DOC_FILTERS: { key: DocKind | 'all'; label: string }[] = [{ key: 'all', label: 'All' }, ...DOC_KINDS.map((k) => ({ key: k.key, label: k.short }))];
+
+export const docKindLabel = (kind: string) => DOC_KINDS.find((k) => k.key === kind)?.label ?? 'Other';
+
+/** Older rows and caches have no entry type: a stored file is a file, anything else a note. */
+export function entryTypeOf(doc: TripDocument): EntryType {
+  if (doc.entry_type) return doc.entry_type;
+  return doc.has_file || doc.file_name ? 'file' : 'note';
+}
 
 export function docIcon(kind: DocKind, title: string): { sf: string; ion: string } {
   if (kind === 'flight') return { sf: 'airplane', ion: 'airplane-outline' };
   if (kind === 'insurance') return { sf: 'checkmark.shield', ion: 'shield-checkmark-outline' };
   if (kind === 'hotel' && /resort|chalet|mountain/i.test(title)) return { sf: 'mountain.2', ion: 'triangle-outline' };
   if (kind === 'hotel') return { sf: 'bed.double', ion: 'bed-outline' };
+  if (kind === 'car') return { sf: 'car', ion: 'car-outline' };
+  if (kind === 'transport') return { sf: 'tram', ion: 'train-outline' };
+  if (kind === 'activity') return { sf: 'ticket', ion: 'ticket-outline' };
+  if (kind === 'restaurant') return { sf: 'fork.knife', ion: 'restaurant-outline' };
+  if (kind === 'address') return { sf: 'mappin.and.ellipse', ion: 'location-outline' };
   return { sf: 'doc.text', ion: 'document-text-outline' };
 }
 
