@@ -18,6 +18,6 @@ User asked for a phased upgrade, one phase at a time, each verified before the n
 - Keep the watercolor design: sage #7A9B7B, cream #F9F3E6, terracotta #C8745A, dusty blue #7FA9C8.
 - Never reset trip data. Never add fake completed items, documents or bookings.
 - English for now, ready for Hebrew/RTL.
-- Approved brand (Dec 2026): TikYarok / תיק ירוק. Slogans exactly: "A trip is not a solo mission!" and "It takes a village. Get yours packing!". Constants live in brand-header.tsx. Internal ids (slug, scheme, package, repo, DB, storage keys) keep old names on purpose. Sign-in art family-packing-draft.jpg is a DRAFT awaiting approval. Little Worlds is a separate Montessori app, never mix them.
+- Approved brand (Dec 2026): TikYarok / תיק ירוק. Slogans exactly: "A trip is not a solo mission!" and "It takes a village. Get yours packing!". Constants live in brand-header.tsx. Owner-supplied logo (Dec 1): assets/images/tikyarok-logo-full.png (T/Y mark + checklist + plane + pin + wordmark); app icon and header logo are its mark cropped without the wordmark (tikyarok-icon-mark.png, logo-tikyarok.png). Internal ids (slug, scheme, package, repo, DB, storage keys) keep old names on purpose. Sign-in art family-packing-draft.jpg is a DRAFT awaiting approval. Little Worlds is a separate Montessori app, never mix them.
 - No loud gamification. Promise: "More memories. Less to remember."
 - Each report covers changed files, migrations, tests, deploy steps and what is still untested.

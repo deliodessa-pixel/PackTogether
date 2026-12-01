@@ -8,7 +8,8 @@ import { Palette } from '@/constants/theme';
 
 const praguePanorama = require('@/assets/images/hero-prague.jpg');
 const travelPanorama = require('@/assets/images/hero-travel.jpg');
-const logo = require('@/assets/images/logo-green-bag.jpg');
+// The owner's approved TikYarok mark (cropped from tikyarok-logo-full.png, wordmark removed).
+const logo = require('@/assets/images/logo-tikyarok.png');
 
 export const BRAND_NAME = 'TikYarok';
 export const BRAND_NAME_HE = 'תיק ירוק';
