@@ -6,3 +6,4 @@
 - [Traveler profiles](traveler-profiles.md): generic onboarding, adult/child/baby + age, starter choice, no prototype defaults
 - [Sign-in options](sign-in-options.md): password reset + Google/Apple, keys still needed, route order trap
 - [Travel Wallet](travel-wallet.md): entry types, PDF root cause, formats, privacy, untested Android items
+- [App ID & beta updates](app-identity-updates.md): app.tikyarok on both platforms; beta via APK files, no OTA (Newly OTA is iOS App Store only)
