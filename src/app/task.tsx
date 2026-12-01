@@ -99,7 +99,7 @@ export default function TaskSheet() {
     setRemind(false);
     setNote(
       r.reason === 'denied'
-        ? 'Saved. Notifications are off for Aruzim, so no reminder was set. You can turn them on in your phone’s Settings.'
+        ? 'Saved. Notifications are off for TikYarok, so no reminder was set. You can turn them on in your phone’s Settings.'
         : r.reason === 'past'
           ? 'Saved. That reminder time has passed, so no reminder was set.'
           : 'Saved. Reminders need the latest version of the app on this phone.',

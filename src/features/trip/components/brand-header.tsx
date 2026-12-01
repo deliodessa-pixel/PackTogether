@@ -8,16 +8,23 @@ import { Palette } from '@/constants/theme';
 
 const praguePanorama = require('@/assets/images/hero-prague.jpg');
 const travelPanorama = require('@/assets/images/hero-travel.jpg');
-const logo = require('@/assets/images/logo-suitcase.jpg');
+const logo = require('@/assets/images/logo-green-bag.jpg');
 
-/** Logo + "PackTogether" lockup, used in every tab header. */
+export const BRAND_NAME = 'TikYarok';
+export const BRAND_NAME_HE = 'תיק ירוק';
+export const BRAND_SLOGAN = 'A trip is not a solo mission!';
+export const BRAND_SLOGAN_2 = 'It takes a village. Get yours packing!';
+
+/** Logo + "TikYarok" lockup, used in every tab header. The Hebrew name carries its own RTL direction. */
 export function BrandLockup({ compact }: { compact?: boolean }) {
   return (
-    <View className="flex-row items-center gap-2">
+    <View className="flex-row items-center gap-2" accessible accessibilityLabel={BRAND_NAME}>
       <Image source={logo} className={compact ? 'size-9 rounded-xl' : 'size-11 rounded-2xl'} contentFit="cover" />
       <View>
-        <Text className={compact ? 'font-serif text-xl text-foreground' : 'font-serif text-[26px] text-foreground leading-tight'}>PackTogether</Text>
-        <Text className="font-serif-med text-xs text-muted">Our Shared Travel Organizer</Text>
+        <Text className={compact ? 'font-serif text-xl text-foreground' : 'font-serif text-[26px] text-foreground leading-tight'}>{BRAND_NAME}</Text>
+        <Text className="font-serif-med text-xs text-muted" style={{ writingDirection: 'rtl' }}>
+          {BRAND_NAME_HE}
+        </Text>
       </View>
     </View>
   );

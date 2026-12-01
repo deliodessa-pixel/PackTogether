@@ -63,7 +63,7 @@ export default function ShareTripScreen() {
   const toggle = (s: SharedSection) => setSections((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : SECTION_ORDER.filter((x) => x === s || cur.includes(x))));
   const link = code ? Linking.createURL('/companion', { queryParams: { code } }) : '';
   const message = code
-    ? `Join our shared plan for “${data.trip.name}” on PackTogether.\n\nOpen: ${link}\n\nOr enter this code in the app: ${code}\n\nYou'll see only what we share with you. Our private packing lists and documents stay private.`
+    ? `Join our shared plan for “${data.trip.name}” on TikYarok. A trip is not a solo mission!\n\nOpen: ${link}\n\nOr enter this code in the app: ${code}\n\nYou'll see only what we share with you. Our private packing lists and documents stay private.`
     : '';
 
   const create = async () => {

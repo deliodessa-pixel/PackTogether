@@ -15,7 +15,7 @@ export const Colors = {
     backgroundSelected: '#EADCC8',
     textSecondary: '#7D6F62',
   },
-  // PackTogether stays on cream paper in both modes: the painted art needs it.
+  // TikYarok stays on cream paper in both modes: the painted art needs it.
   dark: {
     text: '#3B3129',
     background: '#F6EEE2',

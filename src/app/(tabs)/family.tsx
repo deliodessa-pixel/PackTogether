@@ -37,7 +37,7 @@ export default function FamilyScreen() {
   const showHandler = (id: string) => router.navigate({ pathname: '/packing', params: { handler: id, t: String(Date.now()) } });
 
   const invite = () =>
-    Share.share({ message: `Pack with us for ${trip.name}! Install PackTogether, create an account and join with code ${trip.invite_code}.` });
+    Share.share({ message: `Pack with us for ${trip.name}! Install TikYarok, create an account and join with code ${trip.invite_code}.` });
 
   const doSignOut = async () => {
     await signOut();

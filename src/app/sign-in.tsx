@@ -8,10 +8,11 @@ import { Pressable } from '@/components/pressable';
 import { Segmented } from '@/components/segmented';
 import { useAuth } from '@/features/auth/auth-context';
 import { SocialButtons } from '@/features/auth/components/social-buttons';
-import { BrandLockup } from '@/features/trip/components/brand-header';
+import { BRAND_SLOGAN, BRAND_SLOGAN_2, BrandLockup } from '@/features/trip/components/brand-header';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 
-const hero = require('@/assets/images/hero-travel.jpg');
+// DRAFT illustration awaiting the owner's approval; swap the file when the final art arrives.
+const hero = require('@/assets/images/family-packing-draft.jpg');
 
 function readAuthError(e: unknown, mode: 'in' | 'up') {
   const msg = e instanceof Error ? e.message : String(e);
@@ -50,15 +51,13 @@ export default function SignInScreen() {
   return (
     <View className="flex-1 bg-background">
       <KeyboardAwareScrollView bottomOffset={260} keyboardShouldPersistTaps="handled" contentContainerClassName="pb-safe-offset-4">
-        <View className="pt-safe-offset-6 items-center z-10">
+        <View className="pt-safe-offset-6 px-5 items-center gap-3">
           <BrandLockup />
+          <Text className="font-serif text-[26px] leading-tight text-foreground text-center">{BRAND_SLOGAN}</Text>
         </View>
-        <Image source={hero} className="w-full aspect-[3/2] -mt-4" contentFit="cover" />
-        <View className="px-5 gap-5 -mt-4">
-          <View className="gap-1">
-            <Text className="font-serif text-[28px] text-foreground">Pack together, from every phone</Text>
-            <Text className="text-[15px] text-muted">One list for the whole family. Everyone sees who packed what, live.</Text>
-          </View>
+        <Image source={hero} className="w-full max-w-[560px] self-center aspect-[3/2]" contentFit="contain" accessibilityLabel="A family packing their bags together" />
+        <View className="px-5 gap-5 w-full max-w-[560px] self-center">
+          <Text className="font-serif-med text-[17px] text-sage-ink text-center">{BRAND_SLOGAN_2}</Text>
           <Segmented
             values={['up', 'in'] as const}
             labels={['Create account', 'Sign in']}

@@ -1,4 +1,4 @@
-# PackTogether: design plan
+# TikYarok (תיק ירוק): design plan
 
 The user supplied three mockups and asked us to stick to them ("This is the view, stick to it!").
 This plan follows those mockups, and `.newly/brief.md` lists their screens.
@@ -39,8 +39,8 @@ thumb), the Windsor chalet at dusk, a suitcase with a heart (logo) and a passpor
 ## Shell
 ```
 ┌──────────────────────────────┐
-│ bell   [suitcase] PackTogether   gear │  ← painted panorama behind the header, scrolls away
-│        Our Shared Travel Organizer     │
+│ bell   [green bag] TikYarok       gear │  ← painted panorama behind the header, scrolls away
+│        תיק ירוק                         │
 │  ~~~ watercolor Prague ~~~             │
 │  …screen content on cream…             │
 ├──────────────────────────────┤

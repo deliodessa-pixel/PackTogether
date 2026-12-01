@@ -10,7 +10,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { BrandLockup } from '@/features/trip/components/brand-header';
 import { ErrorNote, Field, PaperButton } from '@/features/trip/components/form';
 
-/** Opened from the reset email: Aruzim's own link carries ?token=… (or ?error=… when it expired). */
+/** Opened from the reset email: TikYarok's own link carries ?token=… (or ?error=… when it expired). */
 export default function ResetPasswordScreen() {
   const { token, error: linkError } = useLocalSearchParams<{ token?: string; error?: string }>();
   const { user, resetPassword } = useAuth();
