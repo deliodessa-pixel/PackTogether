@@ -1,6 +1,6 @@
-- [App purpose](app-purpose.md): PackTogether = shared group-trip packing list, each person signs in and claims items
+- [App purpose](app-purpose.md): TikYarok (ex-PackTogether) = shared group-trip packing list, each person signs in and claims items
 - [Family languages](family-languages.md): lists are RU/EN/HE (RTL), Android needed too
-- [Upgrade phases](upgrade-phases.md): 5-phase family-first plan, Phase 1 done; rules (no data reset, no rebrand w/o approval)
+- [Upgrade phases](upgrade-phases.md): 5-phase family-first plan, Phase 1 done; rules (no data reset, brand is TikYarok, sign-in art still draft)
 - [Selective sharing](selective-sharing.md): Travel Companions design, owner-only management, privacy test script
 - [Before We Go](before-we-go.md): trip to-do list design, statuses, reminders, what's not built yet
 - [Traveler profiles](traveler-profiles.md): generic onboarding, adult/child/baby + age, starter choice, no prototype defaults
