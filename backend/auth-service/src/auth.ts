@@ -5,7 +5,7 @@ import { expo } from '@better-auth/expo'
 import { bearer, jwt, oauthPopup } from 'better-auth/plugins'
 import { and, eq } from 'drizzle-orm'
 import { createDb } from './db/client'
-import { account } from './db/schema'
+import { account, user as userTable } from './db/schema'
 import { sendNewlyEmail } from './email'
 import { authEmail, type AuthEmailKind } from './emailTemplates'
 
@@ -171,8 +171,15 @@ export function createAuth(env: AuthEnv, request?: Request) {
     : []
   const emailOn = Boolean(env.NEWLY_EMAIL_URL && env.NEWLY_EMAIL_TOKEN)
   // Better Auth logs and swallows send failures: sign-up and reset still succeed without the email.
+  // So each failure is logged (error code and the email's domain only, never the address or link).
   const send = (to: string, kind: AuthEmailKind, url: string) =>
-    sendNewlyEmail(env, { to, ...authEmail(kind, { appName: env.NEWLY_APP_NAME ?? '', url }) }).then(() => undefined)
+    sendNewlyEmail(env, { to, ...authEmail(kind, { appName: env.NEWLY_APP_NAME || 'TikYarok', url }) }).then(
+      ({ id }) => console.log(`auth email sent kind=${kind} id=${id}`),
+      (err) => {
+        console.error(`auth email failed kind=${kind} domain=${to.split('@')[1] ?? '?'} error=${err instanceof Error ? err.message : String(err)}`)
+        throw err
+      },
+    )
   return betterAuth({
     database: drizzleAdapter(createDb(env.DATABASE_URL), { provider: 'pg' }),
     secret: env.BETTER_AUTH_SECRET,
@@ -188,6 +195,15 @@ export function createAuth(env: AuthEnv, request?: Request) {
     ],
     emailAndPassword: {
       enabled: true,
+      // A reset link (single-use, 1 hour) ends every other session of that account.
+      revokeSessionsOnPasswordReset: true,
+      // Opening the emailed link proves the inbox is theirs. Better Auth links a Google
+      // sign-in to an existing email account only once that email is verified (its
+      // requireLocalEmailVerified default), which blocks someone who registered another
+      // person's address from taking over their Google sign-in.
+      onPasswordReset: async ({ user }: { user: { id: string } }) => {
+        await createDb(env.DATABASE_URL).update(userTable).set({ emailVerified: true }).where(eq(userTable.id, user.id))
+      },
       ...(emailOn
         ? {
             sendResetPassword: ({ user, url }: { user: { email: string }; url: string }) =>

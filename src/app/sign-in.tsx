@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -23,14 +23,24 @@ function readAuthError(e: unknown, mode: 'in' | 'up') {
   return msg || 'Something went wrong. Try again.';
 }
 
+/** The reason Google or Apple sign-in was refused, from the link back to the app. */
+function readOAuthError(code?: string) {
+  if (!code) return null;
+  if (code === 'account_not_linked')
+    return 'This email already has a TikYarok account. Sign in with your password this time. To use Google with it, reset your password once from “Forgot password” and Google will connect.';
+  if (/access_denied|cancel/i.test(code)) return null;
+  return 'Google sign-in didn’t finish. Try again.';
+}
+
 export default function SignInScreen() {
   const { signInWithEmail, signUpWithEmail } = useAuth();
-  const [mode, setMode] = useState<'up' | 'in'>('up');
+  const { oauthError } = useLocalSearchParams<{ oauthError?: string }>();
+  const [mode, setMode] = useState<'up' | 'in'>(oauthError === 'account_not_linked' ? 'in' : 'up');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(readOAuthError(oauthError));
 
   const ready = email.includes('@') && password.length >= 8 && (mode === 'in' || name.trim().length > 0);
 
